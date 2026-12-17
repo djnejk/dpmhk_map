@@ -1375,8 +1375,8 @@
 
     function formatVehicleFields(vehicle) {
       return Object.fromEntries(Object.entries(vehicle).map(([key, value]) => {
-        const name = Object.hasOwn(vehicleFields, key) ? vehicleFields[key] : key;
-        return [Object.hasOwn(vehicle, name) ? key : name, value];
+        const name = Object.hasOwn(vehicleFields, key) ? vehicleFields[key] : null;
+        return [name && !Object.hasOwn(vehicle, name) ? name : `*${key}*`, value];
       }));
     }
 

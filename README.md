@@ -53,7 +53,7 @@ Mapování je v [vehicle-models.json](vehicle-models.json). Každý záznam obsa
 
 Po kliknutí na vůz MHD můžeš v detailu přepnout mezi pohledy **Originál** a **Formátovaná**. Volba zůstává stejná při aktualizaci dat i při přechodu na jiný vůz do obnovení stránky.
 
-Mění se pouze názvy klíčů. Hodnoty, datové typy, znaménka i jednotky zůstávají stejné. Například `delay: 124` znamená zpoždění 124 sekund a `latitude: 5022081` odpovídá 50,22081°. Neznámé klíče se zobrazí v původním tvaru.
+Mění se pouze názvy klíčů. Hodnoty, datové typy, znaménka i jednotky zůstávají stejné. Například `delay: 124` znamená zpoždění 124 sekund a `latitude: 5022081` odpovídá 50,22081°.
 
 ### Originál
 
@@ -119,6 +119,8 @@ Mění se pouze názvy klíčů. Hodnoty, datové typy, znaménka i jednotky zů
 
 ### Formátovaná
 
+> **Co znamenají hvězdičky?** U klíčů bez ověřeného překladu aplikace ponechá původní název a obklopí ho hvězdičkami. Například `"nbs"` se zobrazí jako `"*nbs*"`. Hodnota pole zůstane stejná.
+
 ```json
 {
   "altitude": 237,
@@ -131,31 +133,31 @@ Mění se pouze názvy klíčů. Hodnoty, datové typy, znaménka i jednotky zů
   "deviation": 0,
   "driverNumber": 1047,
   "driverName": "Jan Novák",
-  "duty": 6111,
-  "finalStopArrival": "1970-01-01T01:00:00Z",
-  "fieldFc": 0,
+  "*du*": 6111,
+  "*end*": "1970-01-01T01:00:00Z",
+  "*fc*": 0,
   "garageNumber": 0,
   "deviationGps": 0,
   "invalidGps": 0,
   "garageStatus": 0,
   "lastCommunication": "2026-02-17T09:31:41Z",
   "latitude": 5022081,
-  "timeLbs": "1970-01-01T01:02:04Z",
+  "*lbs*": "1970-01-01T01:02:04Z",
   "lastCommunicationDays": 0,
   "licence": "061",
   "line": "6",
   "longitude": 1585871,
-  "timeNbs": "1970-01-01T01:02:04Z",
+  "*nbs*": "1970-01-01T01:02:04Z",
   "passengerNumber": 0,
   "obu": 2702972,
   "obuState": 1,
-  "timeOc": "1970-01-01T01:00:00Z",
+  "*oc*": "1970-01-01T01:00:00Z",
   "order": 6111,
   "orderColor": 0,
   "timeToTripStart": 0,
-  "provider": 0,
+  "*pro*": 0,
   "stopId": 508000028,
-  "platform": 0,
+  "*psp*": 0,
   "routeNumber": "6001",
   "speed": 31,
   "statusIdGarage": 44,
@@ -165,7 +167,7 @@ Mění se pouze názvy klíčů. Hodnoty, datové typy, znaménka i jednotky zů
   "statusIdGpsValidation": 33,
   "statusIdCommunication": 32,
   "segmentPointId": 287508,
-  "timeStr": "1970-01-01T01:00:00Z",
+  "*str*": "1970-01-01T01:00:00Z",
   "tripColor": 2,
   "tripDate": "NULL",
   "tripDateId": 0,
@@ -175,13 +177,13 @@ Mění se pouze názvy klíčů. Hodnoty, datové typy, znaménka i jednotky zů
   "stateColorExtended": 2,
   "vehicleId": 19,
   "planned": 1,
-  "fieldVt": 0
+  "*vt*": 0
 }
 ```
 
 ### Přehled klíčů
 
-Aplikace používá [slovník názvů](vehicle-fields.json). U neověřených polí je význam orientační. Časové údaje s datem 1. ledna 1970 nelze bez dalšího považovat za skutečné časy příjezdu.
+Aplikace používá [slovník názvů](vehicle-fields.json). Hodnota `null` ve slovníku označuje klíč bez ověřeného překladu. Časové údaje s datem 1. ledna 1970 nelze bez dalšího považovat za skutečné časy příjezdu.
 
 | Klíč QRbus JSON | Formátovaný název | Význam |
 |---|---|---|
@@ -190,37 +192,37 @@ Aplikace používá [slovník názvů](vehicle-fields.json). U neověřených po
 | `b` | `vin` | Evidenční číslo vozu v tomto datovém toku, nikoli 17místné VIN |
 | `com` | `communication` | Stav komunikace vozu |
 | `com24h` | `communication24h` | Komunikace za posledních 24 hodin |
-| `comd` | `communicationDuty` | Volitelný příznak komunikace ve službě, přesné období nepotvrzeno |
+| `comd` | `*comd*` | Volitelný příznak komunikace ve službě, přesné období nepotvrzeno |
 | `comd1h` | `communicationDuty1h` | Komunikace ve službě za poslední hodinu |
 | `d` | `delay` | Zpoždění v sekundách, kladně zpoždění a záporně náskok |
 | `de` | `deviation` | Odchylka, jednotka nepotvrzena |
 | `dn` | `driverNumber` | Číslo řidiče |
 | `dr` | `driverName` | Jméno řidiče |
-| `du` | `duty` | Číslo služby, ve vzorku shodné s číslem pořadí |
-| `end` | `finalStopArrival` | Časový údaj o cílové zastávce, přiřazení nepotvrzeno |
-| `fc` | `fieldFc` | Význam nepotvrzen |
+| `du` | `*du*` | Číslo služby, ve vzorku shodné s číslem pořadí |
+| `end` | `*end*` | Časový údaj o cílové zastávce, přiřazení nepotvrzeno |
+| `fc` | `*fc*` | Význam nepotvrzen |
 | `g` | `garageNumber` | Číslo vozovny |
 | `gdev` | `deviationGps` | Odchylka GPS |
 | `gpsi` | `invalidGps` | Příznak neplatné polohy GPS |
 | `gs` | `garageStatus` | Stav vozovny |
 | `l` | `lastCommunication` | Čas poslední komunikace |
 | `la` | `latitude` | Zeměpisná šířka ve stupních násobená 100 000 |
-| `lbs` | `timeLbs` | Časový údaj, přesný význam nepotvrzen |
+| `lbs` | `*lbs*` | Časový údaj, přesný význam nepotvrzen |
 | `lcd` | `lastCommunicationDays` | Počet dní od poslední komunikace |
 | `li` | `licence` | Textové označení vozu včetně počátečních nul |
 | `ln` | `line` | Označení linky |
 | `lo` | `longitude` | Zeměpisná délka ve stupních násobená 100 000 |
-| `nbs` | `timeNbs` | Časový údaj, ve vzorku shodný s `lbs`. Přesný význam nepotvrzen |
+| `nbs` | `*nbs*` | Časový údaj, ve vzorku shodný s `lbs`. Přesný význam nepotvrzen |
 | `np` | `passengerNumber` | Počet cestujících |
 | `o` | `obu` | Číslo palubní jednotky |
 | `obuS` | `obuState` | Stav palubní jednotky |
-| `oc` | `timeOc` | Časový údaj, přesný význam nepotvrzen |
+| `oc` | `*oc*` | Časový údaj, přesný význam nepotvrzen |
 | `on` | `order` | Číslo pořadí |
 | `orc` | `orderColor` | Kód barvy pořadí |
 | `pdf` | `timeToTripStart` | Čas do zahájení spoje v sekundách |
-| `pro` | `provider` | Kód dopravce, přiřazení nepotvrzeno |
+| `pro` | `*pro*` | Kód dopravce, přiřazení nepotvrzeno |
 | `psi` | `stopId` | Identifikátor zastávky |
-| `psp` | `platform` | Nástupiště, přiřazení nepotvrzeno |
+| `psp` | `*psp*` | Nástupiště, přiřazení nepotvrzeno |
 | `rn` | `routeNumber` | Číslo varianty trasy |
 | `s` | `speed` | Rychlost v km/h |
 | `sid1` | `statusIdGarage` | Identifikátor stavu vozovny |
@@ -230,7 +232,7 @@ Aplikace používá [slovník názvů](vehicle-fields.json). U neověřených po
 | `sid5` | `statusIdGpsValidation` | Identifikátor stavu ověření GPS |
 | `sid6` | `statusIdCommunication` | Identifikátor stavu komunikace |
 | `spi` | `segmentPointId` | Identifikátor bodu úseku trasy |
-| `str` | `timeStr` | Časový údaj, přesný význam nepotvrzen |
+| `str` | `*str*` | Časový údaj, přesný význam nepotvrzen |
 | `tc` | `tripColor` | Kód barvy spoje |
 | `td` | `tripDate` | Datum spoje |
 | `tdi` | `tripDateId` | Identifikátor data spoje |
@@ -240,7 +242,7 @@ Aplikace používá [slovník názvů](vehicle-fields.json). U neověřených po
 | `vce` | `stateColorExtended` | Rozšířený kód barvy stavu vozu |
 | `vid` | `vehicleId` | Identifikátor vozidla |
 | `vp` | `planned` | Příznak plánovaného nasazení |
-| `vt` | `fieldVt` | Význam nepotvrzen |
+| `vt` | `*vt*` | Význam nepotvrzen |
 
 ### Jméno řidiče
 

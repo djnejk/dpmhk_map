@@ -10,7 +10,7 @@ $ANONYMIZE_DRIVER_NAMES = false; // ← false = zobrazovat původní jména
 
 // povol CORS
 header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, OPTIONS");
+header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type, Authorization");
 
 // OPTIONS preflight
@@ -39,6 +39,17 @@ $ALLOWED_PATHS = [
 $path = $_GET['path'] ?? '';
 $path = '/' . ltrim($path, '/');
 
+$postPaths = ['/index/getRoute', '/index/getTripsOnPlatform'];
+$isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+if ($isPost) {
+    $ALLOWED_PATHS = $postPaths;
+    $body = file_get_contents('php://input', false, null, 0, 1025);
+    if (strlen($body) > 1024 || !is_object(json_decode($body))) {
+        http_response_code(400);
+        exit;
+    }
+}
+
 // kontrola whitelistu
 if (!in_array($path, $ALLOWED_PATHS, true)) {
     http_response_code(403);
@@ -62,6 +73,10 @@ if ($query !== '') {
 
 // cURL
 $ch = curl_init($url);
+// Na Windows použij systémové certifikáty, pokud PHP nemá vlastní CA soubor.
+if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA') && !ini_get('curl.cainfo')) {
+    curl_setopt($ch, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+}
 curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_FOLLOWLOCATION => true,
@@ -70,6 +85,14 @@ curl_setopt_array($ch, [
     CURLOPT_USERAGENT => "DPmHK-Proxy/1.0",
     CURLOPT_SSL_VERIFYPEER => true
 ]);
+
+if ($isPost) {
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => $body
+    ]);
+}
 
 $response = curl_exec($ch);
 $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -81,11 +104,8 @@ if ($response === false) {
         "error" => "Upstream request failed",
         "detail" => curl_error($ch)
     ]);
-    curl_close($ch);
     exit;
 }
-
-curl_close($ch);
 
 // ====== ANONYMIZACE JMÉNA ŘIDIČE ======
 if (

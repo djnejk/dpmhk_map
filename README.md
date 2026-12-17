@@ -10,55 +10,44 @@ Neoficiální webová mapa pro **orientační sledování polohy vozidel MHD v H
 
 ---
 
-## Co to umí
+## Jak používat mapu
 
-- zobrazuje **aktuální polohu vozidel MHD v Hradci Králové** (RTD feed)
-- umí zobrazit **data z portálu IREDO**:
-  - 🚆 vlaky
-  - 🚌 linkové autobusy  
-  (přes vlastní proxy kvůli CORS)
-- (volitelně) zobrazuje **zastávky**  
-  – typicky až od určité úrovně přiblížení (např. zoom ~13)
-- **vyhledávání / filtrování vozidel**:
-  - podle **linky**
-  - nebo podle **evidenčního čísla vozu**
-  - podporuje více hodnot najednou oddělených čárkou (např. `37, 402`)
-  - podporuje zástupný znak `*` (např. `4**`, `*6`)
+Mapa obnovuje polohy vozů MHD každých pět sekund. Tlačítkem **Zobrazit panel** otevřeš filtry, nastavení popisků a vrstvy zastávek, vlaků a linkových autobusů IREDO. Při spuštění je panel skrytý.
 
----
+### Trasa a jízdní řád
 
-## Jak funguje vyhledávání
+Klikni na ikonu vozu MHD. V detailu uvidíš evidenční číslo, model a linku. Pokud má vůz přiřazenou známou trasu, mapa ji vykreslí červeně a vlevo dole zobrazí seznam zastávek. Zvýrazněná je následující zastávka. Detail trasy zavřeš křížkem, klávesou Esc nebo kliknutím do mapy.
 
-Vyhledávání je vždy **buď podle linky, nebo podle evidenčního čísla vozu**.  
-Jakmile začneš psát do jednoho pole, druhé se automaticky vymaže.
+- Časy v seznamu odpovídají jízdnímu řádu. Červené `+3` znamená aktuální zpoždění vozu o tři minuty, `+<1` méně než minutu.
+- Stejný údaj se opakuje u všech časů včetně projetých zastávek. Historické zpoždění jednotlivých odjezdů mapa nesleduje.
+- Pokud nelze přiřadit úplný jízdní řád ke všem zastávkám spoje, místo časů se zobrazí pomlčky.
 
-### Více hodnot najednou
-Hodnoty odděluj čárkou:
+### Moje poloha
 
-- `37, 402, 203`
+Tlačítko pod ovládáním přiblížení jednorázově zjistí polohu po udělení oprávnění v prohlížeči. Mapa se na ni vycentruje. Modrý bod označuje polohu a kruh její odhadovanou přesnost. Použij HTTPS nebo localhost.
 
-### Zástupný znak `*`
-Znak `*` nahrazuje číslice:
+### Filtry a počty vozidel
 
-- `4**` → všechny tříciferné vozy začínající na 4 (např. 401–499)
-- `*6` → vozy končící na 6
-- kombinace je možná:  
-  `7, 203, 4**, *6`
+Hledej podle linky nebo evidenčního čísla. Psaním do jednoho pole se druhé vymaže. Více hodnot odděl čárkou, například `37, 402, 203`. Hvězdička uvnitř výrazu zastupuje jeden znak a na konci libovolný počet znaků. Například `4*` vybere čísla začínající čtyřkou a `*6` dvouznaková čísla končící šestkou.
 
----
+V části **Model vozidla MHD** můžeš kombinovat více modelů s vyhledáváním a provozními filtry.
+
+- **Autobusy** zahrnují i hybridy. Další skupiny jsou **Elektrobusy** a **Trolejbusy**.
+- Zaškrtnutím skupiny vybereš všechny její modely. Částečný výběr poznáš podle pomlčky.
+- **Všechny** zruší omezení podle modelu a zahrne i vozy bez známého modelu.
+- Čísla v závorkách udávají počet vozů po použití filtrů na celé mapě, včetně vozů mimo aktuální výřez. Součet počtů u modelů může být nižší než počet v kategorii kvůli vozům bez přiřazeného modelu.
+
+### Modely a ikonky
+
+Ikonky konkrétních vozů jsou ilustrace vygenerované pomocí AI. Ve výchozím stavu jsou zapnuté. Po vypnutí volby **Zapnout ikonky podle konkrétního vozu** se použijí univerzální symboly. Filtrování a názvy modelů v detailu zůstanou dostupné.
+
+Mapování je v [vehicle-models.json](vehicle-models.json). Každý záznam obsahuje název `name`, kategorii `category` (`bus`, `electro` nebo `trolley`) a pole evidenčních čísel `numbers`. Každé číslo přiřaď jen jednomu modelu. Volitelné pole `icon` obsahuje cestu `url` k obrázku v `/_icons/` a rozměry `size` v pixelech jako dvojici šířky a výšky. Bez obrázku se použije symbol kategorie.
 
 ## Zdroje dat
 
-- **RTD (MHD HK):** `dpmhk.qrbus.me`  
-  (přes vlastní `proxy.php` kvůli CORS)
-- **IREDO mapa:** `iredo.online` (`POST /map/mapData`)  
-  (přes `iredo-proxy.php` kvůli CORS)
-
-> ℹ️ Zdroje dat se mohou kdykoli změnit  
-> (formát, dostupnost, podmínky použití).  
-> Projekt je koncipován jako experimentální integrace.
-
----
+- [QRbus DPmHK](https://dpmhk.qrbus.me/) poskytuje polohy, linky a zastávky přes `proxy.php`. Pro trasu a jízdní řád mapa volá přes stejnou proxy metodou POST `getRoute` a `getTripsOnPlatform`.
+- [IREDO](https://iredo.online/) poskytuje přes `iredo-proxy.php` údaje o vlacích a linkových autobusech.
+- Mapové podklady poskytuje [Mapy.com](https://mapy.com/). Mapa používá knihovnu [Leaflet](https://leafletjs.com/).
 
 ## Formát RTD vozidla (struktura JSON)
 
@@ -212,15 +201,9 @@ lon = lo / 100000;
 
 ---
 
-### Osobní údaje (GDPR)
+### Jméno řidiče
 
-* **`dr`** – jméno řidiče (osobní údaj)
-
-⚠️ Ve veřejné verzi aplikace **není jméno řidiče zobrazováno**.
-Položka je v datech přítomná, ale z důvodu ochrany osobních údajů (GDPR)
-se v uživatelském rozhraní nahrazuje neutrální hodnotou (např. `—`).
-
----
+Pole `dr` může obsahovat jméno řidiče. V této verzi je v [proxy.php](proxy.php) nastaveno `$ANONYMIZE_DRIVER_NAMES = false`, takže se jméno může objevit v odpovědi proxy i v detailu vozu. Pro nahrazení jmen v odpovědích JSON nastav před nasazením `$ANONYMIZE_DRIVER_NAMES = true`.
 
 ### Nezdokumentovaná / interní pole
 
@@ -228,38 +211,26 @@ Některé položky (např. `a`, `de`, `dn`, `fc`, `g`, `psi`, `vt`, `vc`, `vce`,
 jsou součástí RTD feedu, ale jejich význam není z veřejně dostupných podkladů
 jednoznačně doložen.
 
-V tomto projektu:
+## Lokální spuštění
 
-* nejsou interpretovány
-* slouží pouze pro debug / náhled v raw JSON
-
----
-
-## Spuštění projektu
-
-Projekt je postavený jako jednoduchá PHP stránka
-(PHP je potřeba hlavně kvůli proxy skriptům).
-
-### Varianta A: vestavěný PHP server (nejjednodušší)
+Potřebuješ PHP 8 s rozšířením cURL a přístup k internetu. Příkazy spusť z adresáře, kam chceš projekt naklonovat.
 
 ```bash
 git clone https://github.com/djnejk/dpmhk_map.git
 cd dpmhk_map
-php -S localhost:8000
+php -S 127.0.0.1:3000
 ```
 
-Poté otevři v prohlížeči:
+Otevři [mapu na portu 3000](http://127.0.0.1:3000). PHP načítá konfiguraci modelů a obsluhuje obě proxy.
 
-```
-http://localhost:8000
-```
+### Nasazení a řešení potíží
 
----
+- Při nasazení na vlastní doméně přidej její původ (protokol, doménu a případný port) do `$ALLOWED_ORIGINS` v [iredo-proxy.php](iredo-proxy.php). Pro vývoj jsou povolené `localhost` a `127.0.0.1` na portu 3000 přes HTTP.
+- Pro vlastní nasazení nastav v `index.php` vlastní klientský klíč Mapy.com v konstantě `API_KEY`. Klíč je viditelný v prohlížeči.
+- Pokud proxy vrací HTTP 502 s chybou ověření certifikátu, zkontroluj `curl.cainfo` v aktivním `php.ini`. Na Windows obě proxy při prázdném `curl.cainfo` použijí systémové certifikáty, pokud cURL podporuje `CURLSSLOPT_NATIVE_CA`. Ověřování certifikátů zůstává zapnuté.
 
 ## Licence a poznámky
 
 * Projekt je **neoficiální** a slouží primárně pro edukační účely, experimenty a vizualizaci dat
 * Data nejsou garantována jako přesná ani úplná
 * Použití na vlastní riziko 🙂
-
-```

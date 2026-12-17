@@ -15,7 +15,6 @@ $ALLOWED_ORIGINS = [
   "https://dpmhk.djdevs.eu",
 ];
 
-
 // Timeouty
 $CONNECT_TIMEOUT = 5;   // s
 $TIMEOUT         = 12;  // s
@@ -86,6 +85,10 @@ foreach (["w","s","e","n","zoom"] as $k) {
 
 // ====== FORWARD TO UPSTREAM (cURL) ======
 $ch = curl_init($UPSTREAM);
+// Na Windows použij systémové certifikáty, pokud PHP nemá vlastní CA soubor.
+if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA') && !ini_get('curl.cainfo')) {
+    curl_setopt($ch, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+}
 curl_setopt_array($ch, [
   CURLOPT_RETURNTRANSFER => true,
   CURLOPT_POST           => true,
@@ -106,7 +109,6 @@ $errNo    = curl_errno($ch);
 $errMsg   = curl_error($ch);
 $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 $contentType = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-curl_close($ch);
 
 if ($errNo !== 0) {
   header("Content-Type: application/json; charset=utf-8");

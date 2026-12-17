@@ -15,6 +15,7 @@
 
   <style>
     :root {
+      --mhd-red: #ee0000;
       --nav-h: 48px;
       --panel-w: 420px;
       --panel-gap: 12px;
@@ -34,7 +35,7 @@
       right: 0;
       height: var(--nav-h);
       z-index: 3000;
-      background: #EE0000;
+      background: var(--mhd-red);
       color: #fff;
       display: flex;
       align-items: center;
@@ -217,6 +218,15 @@
       gap: 6px;
     }
 
+    #modelFilter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #modelFilter .model-category, #modelFilter > label:first-child {
+      grid-column: 1 / -1;
+      font-weight: 700;
+    }
+    #modelFilter .model-category { margin-top: 5px; }
+    #modelFilter label:has(:indeterminate) { border-color: #94b9ef; }
+    #modelFilter label:has(:checked) { background: #e8f1ff; border-color: #94b9ef; }
+
     .toggle {
       display: flex;
       align-items: center;
@@ -306,12 +316,14 @@
 
     @media (max-width: 980px) {
       :root {
+      --mhd-red: #ee0000;
         --panel-w: 360px;
       }
     }
 
     @media (max-width: 760px) {
       :root {
+      --mhd-red: #ee0000;
         --panel-w: 92vw;
       }
 
@@ -326,10 +338,70 @@
         width: auto;
       }
     }
+    #trip {
+      position: fixed;
+      bottom: 24px;
+      left: 12px;
+      z-index: 2100;
+      width: min(350px, calc(100vw - 24px));
+      background: white;
+      color: #172539;
+      font: 14px/1.35 system-ui, sans-serif;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 24px #13233838;
+    }
+    #trip header, #trip li { display: flex; align-items: center; gap: 10px; padding: 9px 14px; }
+    #trip header { border-bottom: 1px solid #dae1eb; }
+    #tripLine { background: var(--mhd-red); color: white; border-radius: 7px; padding: 5px 10px; font-size: 19px; }
+    #tripTitle, #trip li span { flex: 1; }
+    #tripClose { background: none; border: 0; font-size: 24px; cursor: pointer; color: inherit; }
+    #tripStops { margin: 0; padding: 6px 0; max-height: 36vh; overflow-y: auto; }
+    #trip li { position: relative; font-variant-numeric: tabular-nums; }
+    #trip li::before {
+      content: ''; width: 8px; height: 8px; border: 2px solid var(--mhd-red);
+      border-radius: 50%; background: white; z-index: 1;
+    }
+    #trip li::after { content: ''; position: absolute; left: 19px; width: 2px; height: 100%; background: var(--mhd-red); }
+    #trip li:first-child::after { top: 50%; }
+    #trip li:last-child::after { bottom: 50%; }
+    #trip li.past { color: #667487; }
+    #trip li.next { background: #ffeded; color: #a50e19; font-weight: 700; }
+    #trip li.next::before { background: var(--mhd-red); }
+    #tripStops b { color: #c41624; min-width: 3ch; text-align: right; }
+    #tripStops b:empty { display: none; }
+    #tripNote { padding: 7px 14px; color: #536378; font-size: 12px; }
+    @media (max-width: 600px) { #tripStops { max-height: 25vh; } }
+    .my-location button {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border: none;
+      border-radius: 2px;
+      background: white;
+      color: #222;
+      cursor: pointer;
+    }
+    .my-location button:hover, .my-location button:disabled { color: var(--mhd-red); background: #f4f4f4; }
+    .my-location button:disabled { cursor: wait; }
+    .location-status:not(:empty) {
+      position: absolute;
+      top: 0;
+      left: 40px;
+      width: max-content;
+      max-width: min(230px, 60vw);
+      background: white;
+      padding: 7px 10px;
+      border-radius: 6px;
+      box-shadow: 0 2px 8px #0003;
+      font: 14px/1.35 system-ui, sans-serif;
+    }
   </style>
 </head>
 
-<body>
+<body class="panel-hidden">
   <div class="navbar" id="navbar">
     <div class="nav-left">
       <img src="_icons/bus.png" alt="logo" class="brand-logo">
@@ -337,12 +409,22 @@
     </div>
 
     <div class="nav-actions">
-      <button id="btnPanel" type="button">Skrýt panel</button>
+      <button id="btnPanel" type="button">Zobrazit panel</button>
       <button id="btnFullscreen" type="button">Fullscreen</button>
     </div>
   </div>
 
   <div id="map"></div>
+
+  <aside id="trip" hidden aria-label="Trasa spoje">
+    <header>
+      <b id="tripLine"></b>
+      <strong id="tripTitle"></strong>
+      <button id="tripClose" type="button" aria-label="Zavřít trasu">×</button>
+    </header>
+    <ol id="tripStops"></ol>
+    <div id="tripNote"></div>
+  </aside>
 
   <!-- unified panel -->
   <div class="panel" id="panel">
@@ -376,6 +458,13 @@
 
       <div id="filterPill" class="pill" style="display:none;"></div>
       <div id="error" class="err" style="display:none;"></div>
+    </div>
+
+    <div class="section">
+      <h3 id="modelHeading">Model vozidla MHD</h3>
+      <div id="modelFilter" class="toggles" role="group" aria-labelledby="modelHeading">
+        <label class="toggle"><input id="allModels" type="checkbox" checked />Všechny</label>
+      </div>
     </div>
 
     <div class="section">
@@ -460,6 +549,17 @@
           </div>
         </label>
       </div>
+    </div>
+
+    <div class="section">
+      <h3>Ikonky vozidel MHD</h3>
+      <label class="toggle">
+        <input id="tgVehicleIcons" type="checkbox" checked />
+        <div>
+          <div class="t-title">Zapnout ikonky podle konkrétního vozu</div>
+          <div class="t-sub">Ikonky jednotlivých vozů vygenerovala AI. Po vypnutí se zobrazí univerzální ikonky podle typu vozidla.</div>
+        </div>
+      </label>
     </div>
 
     <div class="section">
@@ -562,16 +662,31 @@
       return icon;
     }
 
+    const vehicleModels = <?= json_encode(json_decode(file_get_contents(__DIR__ . '/vehicle-models.json'), true, 512, JSON_THROW_ON_ERROR), JSON_HEX_TAG) ?>;
+    const modelByNumber = new Map();
+    for (const model of vehicleModels) {
+      if (model.icon) {
+        model.icon.anchor = model.icon.size.map(length => length / 2);
+        model.icon.tooltipAnchor = [0, -10];
+      }
+      for (const number of model.numbers) modelByNumber.set(number, model);
+    }
+
+    function getVehicleModel(vehicle) {
+      return modelByNumber.get(Number(vehicle?.b));
+    }
+
     function getVehicleTypeByBusNumber(b) {
       const n = Number(b);
-      if (!Number.isFinite(n)) return "bus";
       if (n >= 1 && n <= 99) return "trolley";
       if (n >= 400 && n <= 499) return "electro";
       return "bus";
     }
 
     function getVehicleIconFor(v) {
-      const type = getVehicleTypeByBusNumber(v?.b);
+      const model = getVehicleModel(v);
+      if (tgVehicleIcons.checked && model?.icon) return makeLeafletIcon(model.icon);
+      const type = model?.category ?? getVehicleTypeByBusNumber(v?.b);
       return makeLeafletIcon(VEHICLE_ICON_CFG[type] ?? VEHICLE_ICON_CFG.bus);
     }
 
@@ -638,6 +753,54 @@
     });
     mapyBasic.addTo(map);
     mapyNamesOverlay.addTo(map);
+    const locationControl = L.control({ position: "topleft" });
+    locationControl.onAdd = function () {
+      const box = L.DomUtil.create("div", "leaflet-bar my-location");
+      L.DomEvent.disableClickPropagation(box);
+      const button = L.DomUtil.create("button", "", box);
+      button.type = "button";
+      button.title = "Zobrazit moji polohu";
+      button.setAttribute("aria-label", button.title);
+      button.innerHTML = '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 0v4m0 16v4M0 12h4m16 0h4"/></svg>';
+      const status = L.DomUtil.create("div", "location-status", box);
+      status.setAttribute("role", "status");
+      const positionLayer = L.layerGroup().addTo(map);
+      let timer;
+
+      function finish(message) {
+        button.disabled = false;
+        status.textContent = message;
+        if (message) timer = setTimeout(() => status.textContent = "", 6000);
+      }
+
+      button.addEventListener("click", () => {
+        clearTimeout(timer);
+        if (!navigator.geolocation) {
+          finish("Poloha není dostupná. Použijte HTTPS nebo localhost.");
+          return;
+        }
+        button.disabled = true;
+        status.textContent = "Zjišťuji polohu…";
+        navigator.geolocation.getCurrentPosition(({ coords }) => {
+          finish("");
+          const point = [coords.latitude, coords.longitude];
+          positionLayer.clearLayers();
+          L.circle(point, {
+            radius: coords.accuracy, color: "#1769df", weight: 1, fillOpacity: 0.1, interactive: false
+          }).addTo(positionLayer);
+          L.circleMarker(point, {
+            radius: 8, color: "white", weight: 3, fillColor: "#1769df", fillOpacity: 1
+          }).bindTooltip("Moje poloha · přesnost ±" + Math.round(coords.accuracy) + " m").addTo(positionLayer);
+          map.setView(point, Math.max(map.getZoom(), 16));
+        }, error => {
+          finish(error.code === 1
+            ? "Povolte přístup k poloze v nastavení webu."
+            : "Polohu se nepodařilo zjistit. Zkuste to znovu.");
+        }, { enableHighAccuracy: true, timeout: 12000 });
+      });
+      return box;
+    };
+    locationControl.addTo(map);
     new LogoControl().addTo(map);
 
     const vehiclesLayer = L.layerGroup().addTo(map);
@@ -657,6 +820,8 @@
       } else {
         if (map.hasLayer(vehiclesLayer)) map.removeLayer(vehiclesLayer);
       }
+
+      refreshVehiclesByFilters();
 
       if (tgStops.checked) {
         maybeShowStopsByZoom(true);
@@ -765,6 +930,97 @@
       pill.textContent = bus ? `Filtr: ev. číslo = ${bus}` : `Filtr: linka = ${line}`;
     }
 
+    const selectedModels = new Set();
+    const modelFilter = document.getElementById("modelFilter");
+    const allModels = document.getElementById("allModels");
+    const categories = { bus: "Autobusy", electro: "Elektrobusy", trolley: "Trolejbusy" };
+    const modelGroups = [];
+
+    function addModelCheckbox(text, isCategory = false) {
+      const label = document.createElement("label");
+      label.className = isCategory ? "toggle model-category" : "toggle";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      label.append(input, text);
+      modelFilter.append(label);
+      return input;
+    }
+
+    function syncModelCheckboxes() {
+      allModels.checked = selectedModels.size === 0;
+      for (const { parent, children } of modelGroups) {
+        let count = 0;
+        for (const { model, input } of children) {
+          input.checked = selectedModels.has(model);
+          if (input.checked) count++;
+        }
+        parent.checked = count === children.length;
+        parent.indeterminate = count > 0 && !parent.checked;
+      }
+    }
+
+    function selectModels(models, checked) {
+      for (const model of models) {
+        if (checked) selectedModels.add(model);
+        else selectedModels.delete(model);
+      }
+      syncModelCheckboxes();
+      applySearchFilters();
+    }
+
+    for (const [category, title] of Object.entries(categories)) {
+      const models = vehicleModels.filter(model => model.category === category);
+      if (!models.length) continue;
+      const parent = addModelCheckbox(title, true);
+      parent.addEventListener("change", () => selectModels(models, parent.checked));
+      const children = models.map(model => {
+        const input = addModelCheckbox(model.name);
+        input.addEventListener("change", () => selectModels([model], input.checked));
+        return { model, input };
+      });
+      modelGroups.push({ category, parent, children });
+    }
+
+    const countLabels = new Map();
+    for (const input of modelFilter.querySelectorAll("input")) {
+      const count = document.createElement("span");
+      count.textContent = "(0)";
+      count.style.fontVariantNumeric = "tabular-nums";
+      input.parentElement.append(count);
+      countLabels.set(input, count);
+    }
+
+    function updateModelCounts() {
+      const counts = new Map();
+      let total = 0;
+      for (const [key, marker] of vehicleMarkers) {
+        if (!map.hasLayer(marker)) continue;
+        const vehicle = vehicleLastData.get(key);
+        const model = getVehicleModel(vehicle);
+        const category = model?.category ?? getVehicleTypeByBusNumber(vehicle?.b);
+        counts.set(category, (counts.get(category) ?? 0) + 1);
+        if (model) counts.set(model, (counts.get(model) ?? 0) + 1);
+        total++;
+      }
+      countLabels.get(allModels).textContent = `(${total})`;
+      for (const { category, parent, children } of modelGroups) {
+        countLabels.get(parent).textContent = `(${counts.get(category) ?? 0})`;
+        for (const { model, input } of children) {
+          countLabels.get(input).textContent = `(${counts.get(model) ?? 0})`;
+        }
+      }
+    }
+
+    function resetModelFilter() {
+      selectedModels.clear();
+      syncModelCheckboxes();
+    }
+
+    allModels.addEventListener("change", () => {
+      resetModelFilter();
+      applySearchFilters();
+    });
+
     function applySearchFilters() {
       setFilterPill();
       refreshVehiclesByFilters();
@@ -787,6 +1043,7 @@
     });
 
     filterClearEl.addEventListener("click", () => {
+      resetModelFilter();
       filterLineEl.value = "";
       filterBusEl.value = "";
       syncSearchFromInputs();
@@ -889,6 +1146,15 @@
     const vehicleMarkers = new Map(); // key -> marker
     const vehicleLastData = new Map(); // key -> last vehicle object
 
+    const tgVehicleIcons = document.getElementById("tgVehicleIcons");
+    tgVehicleIcons.addEventListener("change", () => {
+      for (const [key, marker] of vehicleMarkers) {
+        const icon = getVehicleIconFor(vehicleLastData.get(key));
+        if (marker.options.icon !== icon) marker.setIcon(icon);
+      }
+    });
+
+    const routesByLine = new Map();
     const lineNumberMap = new Map();
     let lastLinesLoadedAt = 0;
 
@@ -944,6 +1210,7 @@
     }
 
     function shouldShowVehicle(v) {
+      if (selectedModels.size && !selectedModels.has(getVehicleModel(v))) return false;
       // search: bus OR line
       const rawBus = String(searchState.bus ?? "").trim();
       const rawLine = String(searchState.line ?? "").trim();
@@ -1002,8 +1269,10 @@
         const show = shouldShowVehicle(v);
         const onMap = vehiclesLayer.hasLayer(marker);
         if (show && !onMap) marker.addTo(vehiclesLayer);
+        if (!show && selectedTrip?.key === key) closeTrip();
         if (!show && onMap) vehiclesLayer.removeLayer(marker);
       }
+      updateModelCounts();
     }
 
     // tooltip label builder
@@ -1100,6 +1369,7 @@
             Vozidlo: ${escapeHtml(vehicle.b)} | Linka: ${escapeHtml(getLineLabel(vehicle))}
           </div>
           <div style="font-size:12px;color:#333;margin-bottom:8px;">
+            Typ vozu: <b>${escapeHtml(getVehicleModel(vehicle)?.name ?? "Neuvedeno")}</b><br>
             Poloha: ${lat.toFixed(6)}, ${lon.toFixed(6)}<br>
             com: ${escapeHtml(vehicle.com ?? "—")}
             | dr: ${formatPersonName(vehicle.dr)}
@@ -1140,8 +1410,12 @@
         const data = await res.json();
         const lines = Array.isArray(data?.lines) ? data.lines : (Array.isArray(data) ? data : []);
         lineNumberMap.clear();
+        routesByLine.clear();
         for (const line of lines) {
           const id = Number(line?.id);
+          for (const route of line.routes ?? []) {
+            routesByLine.set(`${line.lineNumberText}/${route.name}`, { lineId: id, routeId: route.id });
+          }
           const txt = line?.lineNumberText ?? line?.numberText ?? line?.number ?? line?.name;
           if (Number.isFinite(id) && txt != null && String(txt).trim() !== "") lineNumberMap.set(id, String(txt));
         }
@@ -1151,6 +1425,142 @@
       } catch (e) {
         console.warn("Lines mapping fetch failed:", e);
       }
+    }
+
+    // Detail vybraného spoje MHD
+    const routeColor = getComputedStyle(document.documentElement).getPropertyValue('--mhd-red').trim();
+    const tripLayer = L.layerGroup().addTo(map);
+    const trip = document.getElementById("trip");
+    const tripStops = document.getElementById("tripStops");
+    const tripNote = document.getElementById("tripNote");
+    const tripTitle = document.getElementById("tripTitle");
+    let selectedTrip = null;
+
+    function closeTrip() {
+      selectedTrip?.controller.abort();
+      selectedTrip = null;
+      tripLayer.clearLayers();
+      tripStops.replaceChildren();
+      trip.hidden = true;
+    }
+    document.getElementById("tripClose").addEventListener("click", closeTrip);
+    map.on("click", closeTrip);
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") closeTrip();
+    });
+
+    async function tripRequest(endpoint, payload, signal) {
+      const response = await fetch(BASE + "?path=/index/" + endpoint, {
+        method: "POST", signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error(endpoint + " HTTP " + response.status);
+      return response.json();
+    }
+
+    function tripId(v) {
+      return [v.ln, v.rn, v.tn, v.o].join("/");
+    }
+
+    async function selectTrip(key) {
+      closeTrip();
+      const v = vehicleLastData.get(key);
+      if (!v) return;
+      const state = selectedTrip = { key, id: tripId(v), controller: new AbortController() };
+      const signal = state.controller.signal;
+      trip.hidden = false;
+      document.getElementById("tripLine").textContent = getLineLabel(v);
+      tripTitle.textContent = "Trasa spoje";
+      tripNote.textContent = "Načítám zastávky…";
+      updateTrip(v);
+      const route = routesByLine.get(`${v.ln}/${v.rn}`);
+      if (!route) {
+        tripNote.textContent = "Pro tento vůz není dostupná trasa.";
+        return;
+      }
+      try {
+        const data = await tripRequest("getRoute", route, signal);
+        if (state !== selectedTrip) return;
+        const segments = data.lines?.[0]?.routes?.[0]?.segments;
+        if (!segments?.length) throw new Error("Chybí úseky trasy");
+        segments.sort((a, b) => a.segmentOrder - b.segmentOrder);
+        const path = segments.flatMap(s => s.points.sort((a, b) => a.order - b.order)
+          .map(p => [normalizeCoord(p.latitude), normalizeCoord(p.longitude)]));
+        const first = segments[0];
+        const stops = [
+          [first.startPlatformName, first.startLatitude, first.startLongitude],
+          ...segments.map(s => [s.endPlatformName, s.endLatitude, s.endLongitude])
+        ];
+        for (const [color, weight] of [["white", 8], [routeColor, 5]]) {
+          L.polyline(path, { color, weight, interactive: false }).addTo(tripLayer);
+        }
+        tripTitle.textContent = "→ " + stops.at(-1)[0];
+        for (const [name, lat, lon] of stops) {
+          L.circleMarker([normalizeCoord(lat), normalizeCoord(lon)], {
+            radius: 5, color: routeColor, fillColor: "white", fillOpacity: 1, weight: 2
+          }).bindTooltip(escapeHtml(name)).addTo(tripLayer);
+          const row = document.createElement("li");
+          const label = document.createElement("span");
+          label.textContent = name;
+          row.append(label, document.createElement("time"), document.createElement("b"));
+          tripStops.append(row);
+        }
+        state.segments = segments;
+        updateTrip(vehicleLastData.get(key));
+      } catch (error) {
+        if (signal.aborted) return;
+        tripLayer.clearLayers();
+        tripStops.replaceChildren();
+        tripNote.textContent = "Trasu se nepodařilo načíst.";
+        console.warn(error);
+        return;
+      }
+      try {
+        tripNote.textContent = "Načítám jízdní řád…";
+        const platformIds = [state.segments[0].startPlatformID, ...state.segments.map(s => s.endPlatformID)];
+        const result = await tripRequest("getTripsOnPlatform", { platformIds }, signal);
+        if (state !== selectedTrip) return;
+
+        // QRbus vrací odjezdy za všechna nástupiště společně, bez ID u jednotlivých časů.
+        const line = result.lines?.find(l => l.id === route.lineId);
+        const variant = line?.routes?.find(r => r.id === route.routeId);
+        const times = variant?.trips?.filter(t => String(t.number) === String(v.tn))
+          .sort((a, b) => a.timeUnix - b.timeUnix).map(t => t.time);
+        if (times?.length !== platformIds.length || times.some(t => !Number.isFinite(t) || t < 0)) {
+          tripNote.textContent = "Pro tento spoj není dostupný úplný jízdní řád.";
+          return;
+        }
+        state.times = times;
+        tripNote.textContent = "Jízdní řád";
+        updateTrip(vehicleLastData.get(key));
+      } catch (error) {
+        if (signal.aborted) return;
+        tripNote.textContent = "Jízdní řád se nepodařilo načíst.";
+        console.warn(error);
+      }
+    }
+
+    function updateTrip(v) {
+      const state = selectedTrip;
+      if (state.id !== tripId(v)) return selectTrip(state.key);
+      if (!state.segments) return;
+      const minutes = Math.round(v.d / 60);
+      const delay = v.d > 0 ? (minutes ? "+" + minutes : "+<1") : "";
+      const current = state.segments.findIndex(s => s.points.some(p => p.segmentPointId === v.spi));
+      const next = v.pdf > 0 ? 0 : current < 0 ? -1 : current + 1;
+      const rows = [...tripStops.children];
+      rows.forEach((row, i) => {
+        row.className = i === next ? "next" : i < next ? "past" : "";
+        // Čas je počet sekund od místní půlnoci, bez korekce podle polohy či zpoždění.
+        row.querySelector("time").textContent = state.times
+          ? new Date(state.times[i] * 1000).toISOString().slice(11, 16) : "—";
+        row.lastElementChild.textContent = state.times ? delay : "";
+      });
+      if (state.next !== next && next >= 0) {
+        tripStops.scrollTop = rows[next].offsetTop - rows[0].offsetTop - 40;
+      }
+      state.next = next;
     }
 
     // Stops
@@ -1307,6 +1717,7 @@
           }
 
           vehicleLastData.set(key, v);
+          if (selectedTrip?.key === key) updateTrip(v);
 
           const tooltipText = getVehicleTooltipLabel(v);
 
@@ -1324,7 +1735,11 @@
               className: "line-label"
             });
 
-            marker.bindPopup(() => vehiclePopupHtml(v, lat, lon), {
+            marker.on("click", () => selectTrip(key));
+            marker.bindPopup(() => {
+              const pos = marker.getLatLng();
+              return vehiclePopupHtml(vehicleLastData.get(key), pos.lat, pos.lng);
+            }, {
               maxWidth: 460
             });
             vehicleMarkers.set(key, marker);
@@ -1358,9 +1773,11 @@
             if (vehiclesLayer.hasLayer(marker)) vehiclesLayer.removeLayer(marker);
             vehicleMarkers.delete(key);
             vehicleLastData.delete(key);
+            if (selectedTrip?.key === key) closeTrip();
           }
         }
 
+        updateModelCounts();
         prevVehiclePos = newPos;
         if (followLatLon) prevFollowPos = {
           lat: followLatLon[0],
@@ -1582,7 +1999,7 @@
       setTimeout(() => map.invalidateSize(), 0);
     }
 
-    let panelVisible = true;
+    let panelVisible = false;
     btnPanel.addEventListener("click", () => {
       panelVisible = !panelVisible;
       setPanelVisible(panelVisible);

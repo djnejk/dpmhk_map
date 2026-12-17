@@ -268,6 +268,26 @@
       font-weight: 700;
     }
 
+    .vehicle-json-switch {
+      display: flex;
+      gap: 3px;
+      padding: 3px;
+      margin-bottom: 6px;
+      background: #f0f0f0;
+      border-radius: 9px;
+    }
+    .vehicle-json-switch button {
+      flex: 1;
+      padding: 6px 9px;
+      cursor: pointer;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: #333;
+      font: 600 13px system-ui, sans-serif;
+    }
+    .vehicle-json-switch button[aria-pressed="true"] { background: #c41624; color: white; }
+
     pre.json {
       margin: 0;
       max-height: none;
@@ -1350,6 +1370,29 @@
       );
     }
 
+    const vehicleFields = <?= json_encode(json_decode(file_get_contents(__DIR__ . '/vehicle-fields.json'), true, 512, JSON_THROW_ON_ERROR), JSON_HEX_TAG) ?>;
+    let formattedVehicleJson = false;
+
+    function formatVehicleFields(vehicle) {
+      return Object.fromEntries(Object.entries(vehicle).map(([key, value]) => {
+        const name = Object.hasOwn(vehicleFields, key) ? vehicleFields[key] : key;
+        return [Object.hasOwn(vehicle, name) ? key : name, value];
+      }));
+    }
+
+    map.getContainer().addEventListener("click", event => {
+      const button = event.target.closest(".vehicle-json-switch button");
+      if (!button) return;
+      formattedVehicleJson = button.dataset.view === "formatted";
+      const container = button.closest(".popup-scroll");
+      for (const option of container.querySelectorAll(".vehicle-json-switch button")) {
+        option.setAttribute("aria-pressed", String(option === button));
+      }
+      for (const block of container.querySelectorAll("pre[data-view]")) {
+        block.hidden = block.dataset.view !== button.dataset.view;
+      }
+    }, true);
+
     function vehiclePopupHtml(vehicle, lat, lon) {
       const delaySec = Number(vehicle.d);
       let delayText = "včas";
@@ -1379,7 +1422,12 @@
             <b style="color:${delayColor}">${delayText}</b> | Počet cestujících:
             <b>${escapeHtml(vehicle.np ?? "—")}</b>
           </div>
-          <pre class="json">${escapeHtml(JSON.stringify(vehicle, null, 2))}</pre>
+          <div class="vehicle-json-switch" role="group" aria-label="Zobrazení dat vozidla">
+            <button type="button" data-view="original" aria-pressed="${!formattedVehicleJson}">Originál</button>
+            <button type="button" data-view="formatted" aria-pressed="${formattedVehicleJson}">Formátovaná</button>
+          </div>
+          <pre class="json" data-view="original" ${formattedVehicleJson ? "hidden" : ""}>${escapeHtml(JSON.stringify(vehicle, null, 2))}</pre>
+          <pre class="json" data-view="formatted" ${formattedVehicleJson ? "" : "hidden"}>${escapeHtml(JSON.stringify(formatVehicleFields(vehicle), null, 2))}</pre>
         </div>
       `;
     }

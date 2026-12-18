@@ -16,15 +16,24 @@ Mapa obnovuje polohy vozů MHD každých pět sekund. Tlačítkem **Zobrazit pan
 
 ### Trasa a jízdní řád
 
-Klikni na ikonu vozu MHD. V detailu uvidíš evidenční číslo, model a linku. Pokud má vůz přiřazenou známou trasu, mapa ji vykreslí červeně a vlevo dole zobrazí seznam zastávek. Zvýrazněná je následující zastávka. Detail trasy zavřeš křížkem, klávesou Esc nebo kliknutím do mapy.
+Klikni na ikonu vozu MHD. Mapa se na něj zaměří a během jízdy ho plynule sleduje při stejném přiblížení. Mapou můžeš volně pohybovat i při otevřeném detailu. Po posunu, změně přiblížení nebo použití tlačítek polohy se sledování na pět sekund pozastaví. Každý další zásah odpočet obnoví. Tlačítkem **Vycentrovat** se k vozu vrátíš hned. Zavřením detailu sledování ukončíš. Na počítači se zleva vysune panel se seznamem zastávek. Vedle konečné najdeš ikonu a evidenční číslo vozu. Na mobilu se dole objeví bílá lišta s číslem linky na červeném pozadí, směrem a zpožděním. Klepnutím nebo tahem nahoru ji rozbalíš. Tahem za lištu dolů detail sbalíš. Na počítači i mobilu se jako první otevřou **Informace o trase**. Podrobnosti o vozidle najdeš na záložce **Data vozu**.
 
+V detailu uvidíš evidenční číslo, model a linku. Pokud má vůz přiřazenou známou trasu, mapa ji vykreslí a v panelu zobrazí seznam zastávek. Zvýrazněná je následující zastávka. Detail trasy zavřeš křížkem, klávesou Esc nebo kliknutím do mapy.
+
+- Šedá část trasy ukazuje projetý úsek. Od poslední polohy vozu se prodlužuje podle poslední známé rychlosti nejvýše k další zastávce. Jde o odhad. Pokud je vůz dál než 40 metrů od aktuálního úseku, šedá končí u poslední zastávky. Zbytek trasy je červený.
 - Časy v seznamu odpovídají jízdnímu řádu. Červené `+3` znamená aktuální zpoždění vozu o tři minuty, `+<1` méně než minutu.
 - Stejný údaj se opakuje u všech časů včetně projetých zastávek. Historické zpoždění jednotlivých odjezdů mapa nesleduje.
 - Pokud nelze přiřadit úplný jízdní řád ke všem zastávkám spoje, místo časů se zobrazí pomlčky.
 
+### Predikce polohy sledovaného vozu
+
+V panelu MHD jsou obě volby ve výchozím stavu zapnuté. **Predikce pomocí linkové trasy** prodlužuje šedou část trasy. **Predikce posouváním samotné ikonky** navíc posouvá vybraný vůz podle stejného odhadu. Zapnutí pohybu ikonky zapne i predikci trasy. Vypnutím predikce trasy vypneš obě volby.
+
+Odhad platí pouze pro otevřený detail. Po zavření se ikona vrátí na poslední hlášenou polohu. Souřadnice v datech vozu vždy pocházejí z GPS.
+
 ### Moje poloha
 
-Tlačítko pod ovládáním přiblížení jednorázově zjistí polohu po udělení oprávnění v prohlížeči. Mapa se na ni vycentruje. Modrý bod označuje polohu a kruh její odhadovanou přesnost. Použij HTTPS nebo localhost.
+Tlačítko vedle ovládání přiblížení nahoře uprostřed mapy jednorázově zjistí polohu po udělení oprávnění v prohlížeči. Mapa se na ni vycentruje. Modrý bod označuje polohu a kruh její odhadovanou přesnost. Použij HTTPS nebo localhost.
 
 ### Filtry a počty vozidel
 

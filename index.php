@@ -25,6 +25,7 @@
     body {
       height: 100%;
       margin: 0;
+      overflow: hidden;
     }
 
     /* Navbar */
@@ -75,10 +76,8 @@
 
     /* Map container */
     #map {
-      height: 100%;
-      /* height: calc(100vh - var(--nav-h)); */
-      width: 100%;
-      margin-top: var(--nav-h);
+      position: fixed;
+      inset: var(--nav-h) 0 0;
       box-sizing: border-box;
       padding-right: calc(var(--panel-w) + var(--panel-gap));
     }
@@ -87,9 +86,51 @@
       padding-right: 0;
     }
 
-    /* Leaflet controls pod navbar (zoom, attribution, ...) */
-    .leaflet-top {
-      top: var(--nav-h);
+    #map .leaflet-top.leaflet-left {
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+    }
+    #map .leaflet-top.leaflet-left .leaflet-control { margin: 10px 0 0; }
+    #map .leaflet-control-zoom { display: flex; }
+    #map .leaflet-control-zoom a { border-bottom: 0; border-radius: 0; }
+    #map .leaflet-control-zoom a:first-child { border-right: 1px solid #ccc; }
+    #map .location-status { top: 40px; left: 0; transform: translateX(-70%); }
+
+    #recenterVehicle {
+      position: fixed;
+      top: calc(var(--nav-h) + 52px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2200;
+      padding: 12px 20px;
+      border: 0;
+      border-radius: 999px;
+      background: white;
+      color: #172539;
+      font: 600 14px system-ui, sans-serif;
+      box-shadow: 0 2px 8px #0003;
+      cursor: pointer;
+    }
+
+    #recenterVehicle svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      fill: none;
+      stroke: var(--mhd-red);
+      stroke-width: 3;
+      stroke-dasharray: 100 100;
+    }
+    #recenterVehicle rect {
+      width: calc(100% - 3px);
+      height: calc(100% - 3px);
+      rx: auto;
+      ry: calc(50% - 1.5px);
     }
 
     /* Right control panel */
@@ -360,10 +401,16 @@
     }
     #trip {
       position: fixed;
+      top: calc(var(--nav-h) + 12px);
       bottom: 24px;
       left: 12px;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(calc(-100% - 40px));
+      visibility: hidden;
+      transition: transform .26s ease, visibility 0s .26s;
       z-index: 2100;
-      width: min(350px, calc(100vw - 24px));
+      width: min(360px, calc(50vw - 80px));
       background: white;
       color: #172539;
       font: 14px/1.35 system-ui, sans-serif;
@@ -376,7 +423,7 @@
     #tripLine { background: var(--mhd-red); color: white; border-radius: 7px; padding: 5px 10px; font-size: 19px; }
     #tripTitle, #trip li span { flex: 1; }
     #tripClose { background: none; border: 0; font-size: 24px; cursor: pointer; color: inherit; }
-    #tripStops { margin: 0; padding: 6px 0; max-height: 36vh; overflow-y: auto; }
+    #tripStops { margin: 0; padding: 6px 0; overscroll-behavior: contain; overflow-y: auto; }
     #trip li { position: relative; font-variant-numeric: tabular-nums; }
     #trip li::before {
       content: ''; width: 8px; height: 8px; border: 2px solid var(--mhd-red);
@@ -388,11 +435,70 @@
     #trip li.past { color: #667487; }
     #trip li.next { background: #ffeded; color: #a50e19; font-weight: 700; }
     #trip li.next::before { background: var(--mhd-red); }
+    #trip li.past + li.next > span::before {
+      content: "";
+      position: absolute;
+      z-index: 2;
+      left: 20px;
+      top: 0;
+      width: 14px;
+      height: 10px;
+      transform: translate(-50%, -50%);
+      background: var(--mhd-red);
+      clip-path: polygon(0 0, 50% 48%, 100% 0, 100% 38%, 50% 100%, 0 38%);
+    }
     #tripStops b { color: #c41624; min-width: 3ch; text-align: right; }
     #tripStops b:empty { display: none; }
     #tripNote { padding: 7px 14px; color: #536378; font-size: 12px; }
-    @media (max-width: 600px) { #tripStops { max-height: 25vh; } }
-    .my-location button {
+    #trip.open { transform: translate(0); visibility: visible; transition-delay: 0s; }
+    #trip header { flex: none; gap: 4px; padding: 6px 8px 6px 14px; }
+    #tripSummary { display: flex; gap: 10px; align-items: center; flex: 1; min-width: 0; }
+    #tripClose { width: 40px; height: 40px; flex: none; }
+    #vehicleData { flex: 1; min-height: 0; overflow: auto; padding: 12px; box-sizing: border-box; border-bottom: 1px solid #ddd; }
+    #routeData { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    #vehicleData { overscroll-behavior: contain; }
+    #tripTabs { display: flex; flex: none; border-bottom: 1px solid #ddd; }
+    #tripTabs button { flex: 1; cursor: pointer; padding: 13px 0; background: white; border: 0; color: #505664; font-weight: 600; }
+    #tripTabs button[aria-pressed=true] { color: #bd111b; box-shadow: inset 0 -3px var(--mhd-red); }
+    #trip:not(.show-data) #vehicleData, #trip.show-data #routeData { display: none; }
+    #tripDelay { display: none; }
+    #tripTitle { min-width: 0; overflow-wrap: anywhere; }
+    #tripVehicle { display: flex; align-items: center; gap: 4px; flex: none; }
+    #tripVehicle img { width: 48px; height: 28px; object-fit: contain; }
+    @media (max-width: 800px) {
+      #trip {
+        top: auto; bottom: 0; left: 0; width: 100%;
+        height: min(72dvh, calc(100dvh - var(--nav-h) - 58px));
+        border-radius: 18px 18px 0 0;
+        transform: translateY(calc(100% + 30px));
+        padding-bottom: env(safe-area-inset-bottom);
+        box-sizing: border-box;
+      }
+      #trip.open { transform: translateY(calc(100% - 68px - env(safe-area-inset-bottom))); }
+      #trip.open.expanded { transform: translateY(0); }
+      #trip header {
+        position: relative; background: white;
+        height: 68px; box-sizing: border-box; padding-top: 14px; touch-action: none;
+        user-select: none; cursor: grab;
+      }
+      #trip:not(.expanded) header { box-shadow: 0 env(safe-area-inset-bottom) white; }
+      #trip header::before {
+        content: ""; position: absolute; width: 42px; height: 4px; background: #bac1ca;
+        top: 7px; left: 50%; transform: translateX(-50%); border-radius: 4px;
+      }
+      #tripSummary { height: 100%; }
+      #tripTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #tripDelay { display: block; white-space: nowrap; }
+      #tripSummary { gap: 6px; }
+      #tripVehicle { flex-direction: column; gap: 0; font-size: 12px; }
+      #tripVehicle img { width: 40px; height: 21px; }
+      #trip:not(.expanded) > :not(header) {
+        visibility: hidden;
+        transition: visibility 0s .26s;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) { #trip { transition: none; } }
+    .city-center button, .my-location button {
       display: grid;
       place-items: center;
       width: 30px;
@@ -404,7 +510,7 @@
       color: #222;
       cursor: pointer;
     }
-    .my-location button:hover, .my-location button:disabled { color: var(--mhd-red); background: #f4f4f4; }
+    .city-center button:hover, .my-location button:hover, .my-location button:disabled { color: var(--mhd-red); background: #f4f4f4; }
     .my-location button:disabled { cursor: wait; }
     .location-status:not(:empty) {
       position: absolute;
@@ -435,15 +541,32 @@
   </div>
 
   <div id="map"></div>
+  <button id="recenterVehicle" type="button" hidden>
+    Vycentrovat
+    <svg aria-hidden="true"><rect x="1.5" y="1.5" pathLength="100"/></svg>
+  </button>
 
-  <aside id="trip" hidden aria-label="Trasa spoje">
+  <aside id="trip" inert aria-label="Detail spoje">
     <header>
-      <b id="tripLine"></b>
-      <strong id="tripTitle"></strong>
-      <button id="tripClose" type="button" aria-label="Zavřít trasu">×</button>
+      <div id="tripSummary">
+        <b id="tripLine"></b>
+        <strong id="tripTitle"></strong>
+        <span id="tripVehicle" title="Evidenční číslo vozu">
+          <img alt=""><b></b>
+        </span>
+        <b id="tripDelay"></b>
+      </div>
+      <button id="tripClose" type="button" aria-label="Zavřít detail">×</button>
     </header>
-    <ol id="tripStops"></ol>
-    <div id="tripNote"></div>
+    <div id="tripTabs" role="group" aria-label="Obsah detailu">
+      <button type="button" aria-controls="routeData" aria-pressed="true">Informace o trase</button>
+      <button type="button" aria-controls="vehicleData" aria-pressed="false">Data vozu</button>
+    </div>
+    <div id="vehicleData"></div>
+    <div id="routeData">
+      <ol id="tripStops"></ol>
+      <div id="tripNote"></div>
+    </div>
   </aside>
 
   <!-- unified panel -->
@@ -583,6 +706,21 @@
     </div>
 
     <div class="section">
+      <h3>Predikce polohy aktuálně sledovaného vozidla MHD</h3>
+      <div class="toggles">
+        <label class="toggle">
+          <input id="predictRoute" type="checkbox" checked />
+          <span class="t-title">Predikce pomocí linkové trasy</span>
+        </label>
+        <label class="toggle">
+          <input id="predictIcon" type="checkbox" checked />
+          <span class="t-title">Predikce posouváním samotné ikonky</span>
+        </label>
+      </div>
+      <small>Pohyb ikonky vyžaduje predikci trasy. Poloha je odhad podle poslední známé rychlosti.</small>
+    </div>
+
+    <div class="section">
       <h3>Popisky u bodů</h3>
       <div class="toggles">
         <label class="toggle">
@@ -624,7 +762,7 @@
       <small>Zdroj RTD: dpmhk.qrbus.me (přes vlastní proxy kvůli CORS)</small>
       <small>Zdroj iredo: iredo.online (POST /map/mapData)</small>
       <small>Zastávky od zoomu <b id="minZoomStopsTxt">13</b></small>
-      <small>FOLLOW: <span id="followTxt">—</span></small>
+      <small>Sledování: <span id="followTxt">vypnuto</span></small>
     </div>
 
   </div>
@@ -747,9 +885,7 @@
     const MIN_ZOOM_STOPS = 0;
     document.getElementById("minZoomStopsTxt").textContent = String(MIN_ZOOM_STOPS);
 
-    const FOLLOW_ENABLED = false;
-    const FOLLOW_VID = 47;
-    document.getElementById("followTxt").textContent = FOLLOW_ENABLED ? `VID=${FOLLOW_VID}` : "OFF";
+    const followTxt = document.getElementById("followTxt");
 
     const GHOST_MINUTES = 5;
     const GHOST_AGE_SEC = GHOST_MINUTES * 60;
@@ -773,6 +909,13 @@
     });
     mapyBasic.addTo(map);
     mapyNamesOverlay.addTo(map);
+    function flyToPosition(point, zoom) {
+      pauseFollowing();
+      map.flyTo(point, zoom, {
+        duration: 0.7, animate: !matchMedia("(prefers-reduced-motion: reduce)").matches
+      });
+    }
+
     const locationControl = L.control({ position: "topleft" });
     locationControl.onAdd = function () {
       const box = L.DomUtil.create("div", "leaflet-bar my-location");
@@ -811,7 +954,7 @@
           L.circleMarker(point, {
             radius: 8, color: "white", weight: 3, fillColor: "#1769df", fillOpacity: 1
           }).bindTooltip("Moje poloha · přesnost ±" + Math.round(coords.accuracy) + " m").addTo(positionLayer);
-          map.setView(point, Math.max(map.getZoom(), 16));
+          flyToPosition(point, Math.max(map.getZoom(), 16));
         }, error => {
           finish(error.code === 1
             ? "Povolte přístup k poloze v nastavení webu."
@@ -821,6 +964,24 @@
       return box;
     };
     locationControl.addTo(map);
+
+    const fixedLatitude = 50.210446;
+    const fixedLongitude = 15.830734;
+    const cityControl = L.control({ position: "topleft" });
+    cityControl.onAdd = function () {
+      const box = L.DomUtil.create("div", "leaflet-bar city-center");
+      L.DomEvent.disableClickPropagation(box);
+      const button = L.DomUtil.create("button", "", box);
+      button.type = "button";
+      button.title = "Vycentrovat na Hradec Králové";
+      button.setAttribute("aria-label", button.title);
+      button.innerHTML = '<img src="/_icons/hradec.png" width="24" height="24" alt="">';
+      button.addEventListener("click", () => {
+        flyToPosition([fixedLatitude, fixedLongitude], map.getZoom());
+      });
+      return box;
+    };
+    cityControl.addTo(map);
     new LogoControl().addTo(map);
 
     const vehiclesLayer = L.layerGroup().addTo(map);
@@ -838,6 +999,7 @@
       if (tgVehicles.checked) {
         if (!map.hasLayer(vehiclesLayer)) map.addLayer(vehiclesLayer);
       } else {
+        if (selectedTrip) closeTrip();
         if (map.hasLayer(vehiclesLayer)) map.removeLayer(vehiclesLayer);
       }
 
@@ -1168,6 +1330,7 @@
 
     const tgVehicleIcons = document.getElementById("tgVehicleIcons");
     tgVehicleIcons.addEventListener("change", () => {
+      if (selectedTrip?.vehicle) updateTripBadge(selectedTrip.vehicle);
       for (const [key, marker] of vehicleMarkers) {
         const icon = getVehicleIconFor(vehicleLastData.get(key));
         if (marker.options.icon !== icon) marker.setIcon(icon);
@@ -1184,7 +1347,7 @@
     let platformsRendered = 0;
 
     let prevVehiclePos = new Map();
-    let prevFollowPos = null;
+
 
     function ageSeconds(v) {
       const t = Date.parse(v?.l);
@@ -1380,7 +1543,7 @@
       }));
     }
 
-    map.getContainer().addEventListener("click", event => {
+    document.getElementById("vehicleData").addEventListener("click", event => {
       const button = event.target.closest(".vehicle-json-switch button");
       if (!button) return;
       formattedVehicleJson = button.dataset.view === "formatted";
@@ -1393,7 +1556,7 @@
       }
     }, true);
 
-    function vehiclePopupHtml(vehicle, lat, lon) {
+    function vehicleDataHtml(vehicle, lat, lon) {
       const delaySec = Number(vehicle.d);
       let delayText = "včas";
       let delayColor = "#2e7d32";
@@ -1407,7 +1570,7 @@
       }
 
       return `
-        <div class="popup-scroll" style="max-height:260px; overflow:auto; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">
+        <div class="popup-scroll">
           <div style="font-weight:700;margin-bottom:6px;">
             Vozidlo: ${escapeHtml(vehicle.b)} | Linka: ${escapeHtml(getLineLabel(vehicle))}
           </div>
@@ -1430,20 +1593,6 @@
           <pre class="json" data-view="formatted" ${formattedVehicleJson ? "" : "hidden"}>${escapeHtml(JSON.stringify(formatVehicleFields(vehicle), null, 2))}</pre>
         </div>
       `;
-    }
-
-    function updatePopupPreserveScroll(marker, newHtml) {
-      const popup = marker.getPopup();
-      if (!popup) return;
-      const el = popup.getElement();
-      const scroller = el?.querySelector(".popup-scroll");
-      const scrollTop = scroller ? scroller.scrollTop : 0;
-      marker.setPopupContent(newHtml);
-      requestAnimationFrame(() => {
-        const el2 = popup.getElement();
-        const scroller2 = el2?.querySelector(".popup-scroll");
-        if (scroller2) scroller2.scrollTop = scrollTop;
-      });
     }
 
     async function loadLinesMappingIfNeeded(force = false) {
@@ -1484,12 +1633,208 @@
     const tripTitle = document.getElementById("tripTitle");
     let selectedTrip = null;
 
+    const vehicleData = document.getElementById("vehicleData");
+    const summary = document.getElementById("tripSummary");
+    const mobileTrip = matchMedia("(max-width: 800px)");
+    const tabs = document.querySelectorAll("#tripTabs button");
+    let drag = null;
+
+    const tripVehicle = document.getElementById("tripVehicle");
+    function updateTripBadge(v) {
+      const icon = tripVehicle.querySelector("img");
+      const url = getVehicleIconFor(v).options.iconUrl;
+      if (icon.getAttribute("src") !== url) icon.src = url;
+      tripVehicle.querySelector("b").textContent = v.b ?? "—";
+    }
+
+    function showVehicleData(show) {
+      trip.classList.toggle("show-data", show);
+      for (const tab of tabs) {
+        tab.setAttribute("aria-pressed", String((tab.getAttribute("aria-controls") === "vehicleData") === show));
+      }
+      if (!show && selectedTrip) scrollToNextStop(selectedTrip.next);
+    }
+    tabs.forEach(tab => tab.addEventListener("click", () => {
+      showVehicleData(tab.getAttribute("aria-controls") === "vehicleData");
+    }));
+
+    function expandTrip(expanded) {
+      trip.classList.toggle("expanded", expanded);
+      if (selectedTrip && trip.classList.contains("open")) centerVehicle();
+      if (mobileTrip.matches) {
+        summary.setAttribute("role", "button");
+        summary.tabIndex = 0;
+        summary.setAttribute("aria-expanded", String(expanded));
+      } else {
+        for (const attr of ["role", "tabindex", "aria-expanded"]) summary.removeAttribute(attr);
+      }
+    }
+    mobileTrip.addEventListener("change", () => {
+      expandTrip(false);
+      if (selectedTrip) scrollToNextStop(selectedTrip.next);
+    });
+    summary.addEventListener("click", event => {
+      if (mobileTrip.matches && event.detail === 0) expandTrip(!trip.classList.contains("expanded"));
+    });
+    summary.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        expandTrip(!trip.classList.contains("expanded"));
+      }
+    });
+    const tripHeader = trip.querySelector("header");
+    tripHeader.addEventListener("pointerdown", event => {
+      if (!mobileTrip.matches || !event.isPrimary || event.target.closest("button")) return;
+      tripHeader.setPointerCapture(event.pointerId);
+      drag = { start: event.clientY, expanded: trip.classList.contains("expanded") };
+    });
+    tripHeader.addEventListener("pointermove", event => {
+      if (!drag || !event.isPrimary) return;
+      const delta = event.clientY - drag.start;
+      if (Math.abs(delta) < 5) return;
+      const distance = trip.clientHeight - tripHeader.offsetHeight - parseFloat(getComputedStyle(trip).paddingBottom);
+      trip.style.transition = "none";
+      trip.style.transform = "translateY(" + Math.max(0, Math.min(distance, (drag.expanded ? 0 : distance) + delta)) + "px)";
+      trip.classList.add("expanded");
+    });
+    function finishDrag(event) {
+      if (!drag) return;
+      const delta = event.clientY - drag.start;
+      const expanded = event.type === "pointercancel" ? drag.expanded :
+        Math.abs(delta) < 6 ? !drag.expanded : Math.abs(delta) < 30 ? drag.expanded : delta < 0;
+      drag = null;
+      trip.style.removeProperty("transition");
+      trip.style.removeProperty("transform");
+      expandTrip(expanded);
+    }
+    tripHeader.addEventListener("pointerup", finishDrag);
+    tripHeader.addEventListener("pointercancel", finishDrag);
+
+    function scrollToNextStop(next) {
+      const row = tripStops.children[next];
+      if (row) tripStops.scrollTop = row.offsetTop - tripStops.firstElementChild.offsetTop - 40;
+    }
+
+    // Posun mapy a značky řídí stejná animace Leafletu, bez změny zoomu.
+    function followAnchor() {
+      const center = map.getSize().divideBy(2);
+      if (!mobileTrip.matches) {
+        // Rozměry bez animace vysouvání panelu.
+        center.x += (trip.offsetLeft + trip.offsetWidth) / 2;
+      } else if (trip.classList.contains("expanded")) {
+        center.y = (map.getSize().y - trip.offsetHeight + 48) / 2;
+      }
+      return center.round();
+    }
+
+    function finishVehicleMove() {
+      map.off("move", moveSelectedMarker);
+      if (selectedTrip?.target) {
+        vehicleMarkers.get(selectedTrip.key)?.setLatLng(selectedTrip.target);
+        selectedTrip.target = null;
+      }
+    }
+
+    function moveSelectedMarker() {
+      if (selectedTrip?.target) {
+        vehicleMarkers.get(selectedTrip.key)?.setLatLng(map.containerPointToLatLng(selectedTrip.anchor));
+      }
+    }
+
+    function centerVehicle(position) {
+      if (!selectedTrip) return;
+      const marker = vehicleMarkers.get(selectedTrip.key);
+      if (!marker) return;
+      if (!recenterButton.hidden) {
+        if (position) marker.setLatLng(position);
+        return;
+      }
+      map.stop();
+      finishVehicleMove();
+      const anchor = followAnchor();
+      const offset = map.latLngToContainerPoint(position ?? marker.getLatLng()).subtract(anchor).round();
+      if (!offset.x && !offset.y) {
+        if (position) marker.setLatLng(position);
+        return;
+      }
+      if (position && map.latLngToContainerPoint(marker.getLatLng()).distanceTo(anchor) <= 2) {
+        selectedTrip.target = position;
+        selectedTrip.anchor = anchor;
+        map.on("move", moveSelectedMarker);
+      } else if (position) marker.setLatLng(position);
+      selectedTrip.centering = true;
+      map.panBy(offset, {
+        duration: position ? 0.9 : 0.55,
+        animate: !matchMedia("(prefers-reduced-motion: reduce)").matches
+      });
+    }
+    map.on("moveend", () => {
+      if (selectedTrip) selectedTrip.centering = false;
+      finishVehicleMove();
+    });
+    const recenterButton = document.getElementById("recenterVehicle");
+    const countdownBorder = recenterButton.querySelector("rect");
+    const resumeDelay = 5000;
+    let countdown;
+    let followTimer;
+
+    function resetCountdown() {
+      clearTimeout(followTimer);
+      countdown?.cancel();
+    }
+
+    function clearFollowPause() {
+      resetCountdown();
+      recenterButton.hidden = true;
+    }
+
+    function resumeFollowing() {
+      clearFollowPause();
+      centerVehicle();
+    }
+
+    function scheduleResume() {
+      if (recenterButton.hidden) return;
+      resetCountdown();
+      countdown = countdownBorder.animate(
+        [{ strokeDashoffset: "0" }, { strokeDashoffset: "-100" }],
+        { duration: resumeDelay, easing: "linear", fill: "forwards" }
+      );
+      followTimer = setTimeout(resumeFollowing, resumeDelay);
+    }
+
+    function pauseFollowing(gestureActive = false) {
+      if (!selectedTrip) return;
+      finishVehicleMove();
+      recenterButton.hidden = false;
+      if (gestureActive) resetCountdown();
+      else scheduleResume();
+    }
+
+    recenterButton.addEventListener("click", resumeFollowing);
+    map.on("dragstart zoomstart", () => {
+      pauseFollowing(true);
+    });
+    map.on("dragend zoomend", scheduleResume);
+    map.on("resize", () => requestAnimationFrame(() => centerVehicle()));
+    map.getContainer().addEventListener("keydown", event => {
+      if (event.key.startsWith("Arrow")) pauseFollowing();
+    });
+
     function closeTrip() {
+      if (selectedTrip) {
+        map.stop();
+        finishVehicleMove();
+        restoreGps(selectedTrip);
+        clearFollowPause();
+        followTxt.textContent = "vypnuto";
+      }
       selectedTrip?.controller.abort();
       selectedTrip = null;
       tripLayer.clearLayers();
-      tripStops.replaceChildren();
-      trip.hidden = true;
+      if (drag) finishDrag({ type: "pointercancel" });
+      trip.classList.remove("open");
+      trip.inert = true;
     }
     document.getElementById("tripClose").addEventListener("click", closeTrip);
     map.on("click", closeTrip);
@@ -1512,12 +1857,30 @@
     }
 
     async function selectTrip(key) {
-      closeTrip();
       const v = vehicleLastData.get(key);
       if (!v) return;
-      const state = selectedTrip = { key, id: tripId(v), controller: new AbortController() };
+      const previous = selectedTrip?.key === key ? selectedTrip : null;
+      if (previous) {
+        restoreGps(previous);
+        previous.controller.abort();
+        tripLayer.clearLayers();
+      } else {
+        closeTrip();
+      }
+      const state = selectedTrip = {
+        key, id: tripId(v), controller: new AbortController()
+      };
       const signal = state.controller.signal;
-      trip.hidden = false;
+      tripStops.replaceChildren();
+      if (!previous) {
+        vehicleData.scrollTop = 0;
+        showVehicleData(false);
+        expandTrip(false);
+        trip.inert = false;
+        trip.classList.add("open");
+        centerVehicle();
+      }
+      followTxt.textContent = "vůz " + v.b;
       document.getElementById("tripLine").textContent = getLineLabel(v);
       tripTitle.textContent = "Trasa spoje";
       tripNote.textContent = "Načítám zastávky…";
@@ -1533,16 +1896,21 @@
         const segments = data.lines?.[0]?.routes?.[0]?.segments;
         if (!segments?.length) throw new Error("Chybí úseky trasy");
         segments.sort((a, b) => a.segmentOrder - b.segmentOrder);
-        const path = segments.flatMap(s => s.points.sort((a, b) => a.order - b.order)
+        const paths = segments.map(s => s.points.sort((a, b) => a.order - b.order)
           .map(p => [normalizeCoord(p.latitude), normalizeCoord(p.longitude)]));
         const first = segments[0];
         const stops = [
           [first.startPlatformName, first.startLatitude, first.startLongitude],
           ...segments.map(s => [s.endPlatformName, s.endLatitude, s.endLongitude])
         ];
-        for (const [color, weight] of [["white", 8], [routeColor, 5]]) {
-          L.polyline(path, { color, weight, interactive: false }).addTo(tripLayer);
-        }
+        state.paths = paths;
+        const path = paths.flat();
+        const stroke = { weight: 5, interactive: false, color: routeColor };
+        L.polyline(path, { ...stroke, color: "white", weight: 8 }).addTo(tripLayer);
+        L.polyline(path, { ...stroke, color: "#969da6" }).addTo(tripLayer);
+        state.upcoming = L.polyline([], stroke).addTo(tripLayer);
+        state.active = L.polyline([], { ...stroke, noClip: true }).addTo(tripLayer);
+        signal.addEventListener("abort", () => cancelAnimationFrame(state.predictionFrame), { once: true });
         tripTitle.textContent = "→ " + stops.at(-1)[0];
         for (const [name, lat, lon] of stops) {
           L.circleMarker([normalizeCoord(lat), normalizeCoord(lon)], {
@@ -1560,7 +1928,12 @@
         if (signal.aborted) return;
         tripLayer.clearLayers();
         tripStops.replaceChildren();
-        tripNote.textContent = "Trasu se nepodařilo načíst.";
+        tripNote.textContent = "Trasu se nepodařilo načíst. ";
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Zkusit znovu";
+        retry.onclick = () => selectTrip(key);
+        tripNote.append(retry);
         console.warn(error);
         return;
       }
@@ -1589,14 +1962,156 @@
       }
     }
 
+    const ROUTE_SNAP_RADIUS_METERS = 40;
+
+    // Promítáme pouze na aktuální úsek, aby se nevybrala jiná část stejné linky.
+    function remainingSegment(path, position) {
+      const crs = map.options.crs;
+      const point = crs.project(position);
+      let nearest = null;
+      let distance = ROUTE_SNAP_RADIUS_METERS;
+      let start = 0;
+      let a = crs.project(L.latLng(path[0]));
+      for (let i = 1; i < path.length; i++) {
+        const b = crs.project(L.latLng(path[i]));
+        const candidate = crs.unproject(L.LineUtil.closestPointOnSegment(point, a, b));
+        const meters = position.distanceTo(candidate);
+        if (meters <= distance) {
+          distance = meters;
+          nearest = candidate;
+          start = i;
+        }
+        a = b;
+      }
+      return nearest ? [nearest, ...path.slice(start).map(p => L.latLng(p))] : null;
+    }
+
+    const predictRoute = document.getElementById("predictRoute");
+    const predictIcon = document.getElementById("predictIcon");
+    for (const toggle of [predictRoute, predictIcon]) {
+      toggle.addEventListener("change", () => {
+        if (toggle === predictIcon && predictIcon.checked) predictRoute.checked = true;
+        if (!predictRoute.checked) predictIcon.checked = false;
+        if (!selectedTrip?.segments) return;
+        updatePrediction(selectedTrip, selectedTrip.vehicle);
+        if (!selectedTrip.predictingIcon) centerVehicle();
+      });
+    }
+
+    function restoreGps(state) {
+      if (!state.predictingIcon) return;
+      state.predictingIcon = false;
+      vehicleMarkers.get(state.key)?.setLatLng(state.gps);
+    }
+
+    let predictionPan = false;
+    function movePredictedIcon(state, position) {
+      const marker = vehicleMarkers.get(state.key);
+      if (!marker) return;
+      marker.setLatLng(position);
+      if (!recenterButton.hidden || state.centering) return;
+      const offset = map.latLngToContainerPoint(position).subtract(followAnchor()).round();
+      if (!offset.x && !offset.y) return;
+      // Posun při predikci nemá vyvolávat další dotazy na IREDO.
+      predictionPan = true;
+      try {
+        map.panBy(offset, { animate: false });
+      } finally {
+        predictionPan = false;
+      }
+    }
+
+    function updatePrediction(state, v) {
+      // Novou předpověď zakládáme na GPS, ne na animovaném pohybu značky.
+      const lat = normalizeCoord(v.la ?? v.lat ?? v.latitude);
+      const lon = normalizeCoord(v.lo ?? v.lon ?? v.lng ?? v.longitude);
+      const sample = [state.next, lat, lon, v.l, v.s, v.com, v.gpsi, predictRoute.checked, predictIcon.checked].join("/");
+      if (state.predictionSample === sample) return;
+      state.predictionSample = sample;
+      cancelAnimationFrame(state.predictionFrame);
+
+      const wasPredicting = state.predictingIcon;
+      state.gps = L.latLng(lat, lon);
+      const path = state.paths[state.next - 1];
+      if (!path?.length) {
+        restoreGps(state);
+        state.active.setLatLngs([]);
+        return;
+      }
+      const points = !predictRoute.checked || Number(v.gpsi) === 1 ? null : remainingSegment(path, state.gps);
+      // Červená překrývá šedý podklad. Mimo toleranci zůstane celý úsek červený.
+      state.active.setLatLngs(points ?? path);
+      const speed = Number(v.s) / 3.6;
+      if (!points || !Number.isFinite(speed) || speed <= 0 || Number(v.com) === 0) {
+        restoreGps(state);
+        return;
+      }
+
+      if (!predictIcon.checked) restoreGps(state);
+      else {
+        finishVehicleMove();
+        state.predictingIcon = true;
+      }
+      const from = wasPredicting ? vehicleMarkers.get(state.key)?.getLatLng() : null;
+
+      const start = performance.now();
+      let index = 0;
+      let passed = 0;
+      function advance(now) {
+        const meters = speed * (now - start) / 1000;
+        while (index + 1 < points.length) {
+          const a = points[index], b = points[index + 1];
+          const length = a.distanceTo(b);
+          if (passed + length > meters) {
+            const fraction = (meters - passed) / length;
+            const head = L.latLng(a.lat + (b.lat - a.lat) * fraction, a.lng + (b.lng - a.lng) * fraction);
+            state.active.setLatLngs([head, ...points.slice(index + 1)]);
+            if (state.predictingIcon) {
+              const t = Math.min(1, (now - start) / 700);
+              const corrected = from && t < 1 ? L.latLng(
+                from.lat + (head.lat - from.lat) * t,
+                from.lng + (head.lng - from.lng) * t
+              ) : head;
+              movePredictedIcon(state, corrected);
+            }
+            state.predictionFrame = requestAnimationFrame(advance);
+            return;
+          }
+          passed += length;
+          index++;
+        }
+        state.active.setLatLngs([]);
+        if (state.predictingIcon) movePredictedIcon(state, points.at(-1));
+      }
+      state.predictionFrame = requestAnimationFrame(advance);
+    }
+
     function updateTrip(v) {
       const state = selectedTrip;
       if (state.id !== tripId(v)) return selectTrip(state.key);
-      if (!state.segments) return;
+      if (state.vehicle !== v) {
+        state.vehicle = v;
+        updateTripBadge(v);
+        const lat = normalizeCoord(v.la ?? v.lat ?? v.latitude);
+        const lon = normalizeCoord(v.lo ?? v.lon ?? v.lng ?? v.longitude);
+        const top = vehicleData.scrollTop;
+        vehicleData.innerHTML = vehicleDataHtml(v, lat, lon);
+        vehicleData.scrollTop = top;
+      }
       const minutes = Math.round(v.d / 60);
       const delay = v.d > 0 ? (minutes ? "+" + minutes : "+<1") : "";
+      document.getElementById("tripDelay").textContent = delay ? delay + " min" :
+        v.d < 0 ? "−" + (Math.round(-v.d / 60) || "<1") + " min" : v.d === 0 ? "Včas" : "—";
+      if (!state.segments) return;
       const current = state.segments.findIndex(s => s.points.some(p => p.segmentPointId === v.spi));
       const next = v.pdf > 0 ? 0 : current < 0 ? -1 : current + 1;
+      if (state.next !== next) {
+        // Zastávka s indexem N ukončuje úsek N − 1.
+        state.upcoming.setLatLngs(state.paths.slice(Math.max(0, next)).flat());
+        state.next = next;
+        if (next >= 0) scrollToNextStop(next);
+      }
+      updatePrediction(state, v);
       const rows = [...tripStops.children];
       rows.forEach((row, i) => {
         row.className = i === next ? "next" : i < next ? "past" : "";
@@ -1605,10 +2120,7 @@
           ? new Date(state.times[i] * 1000).toISOString().slice(11, 16) : "—";
         row.lastElementChild.textContent = state.times ? delay : "";
       });
-      if (state.next !== next && next >= 0) {
-        tripStops.scrollTop = rows[next].offsetTop - rows[0].offsetTop - 40;
-      }
-      state.next = next;
+
     }
 
     // Stops
@@ -1710,7 +2222,10 @@
       return Math.sqrt(x * x + y * y) * R;
     }
 
+    let vehicleRequest = 0;
+    let lastVehicleResponse = 0;
     async function loadAndRenderVehicles() {
+      const request = ++vehicleRequest;
       const t0 = performance.now();
       try {
         setError(null);
@@ -1723,16 +2238,20 @@
         if (!res.ok) throw new Error(`RTD HTTP ${res.status}`);
 
         const data = await res.json();
-        const vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
+        if (request < lastVehicleResponse) return;
+        lastVehicleResponse = request;
+        if (!Array.isArray(data?.vehicles) || !data.vehicles.length) throw new Error("Chybí data vozidel");
+        const vehicles = data.vehicles;
 
-        const seen = new Set();
+        // Několik palubních jednotek může hlásit tentýž vůz s různými spoji.
+        // Vyber jeden záznam dřív, než se změní trasa, filtry nebo sledování.
+        const latest = new Map();
         let placed = 0;
 
         const newPos = new Map();
         let movedVehicles = 0;
 
-        let followLatLon = null;
-        let followMeters = null;
+
 
         for (const v of vehicles) {
           const lat = normalizeCoord(v.la ?? v.lat ?? v.latitude);
@@ -1741,7 +2260,15 @@
           if (Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
 
           const key = getVehicleKey(v);
-          seen.add(key);
+          const timestamp = Date.parse(v.l) || 0;
+          const prior = latest.get(key);
+          if (prior && (prior.timestamp > timestamp ||
+              (prior.timestamp === timestamp && Number(prior.v.com) >= Number(v.com)))) continue;
+          latest.set(key, { v, lat, lon, timestamp });
+        }
+
+        for (const [key, { v, lat, lon }] of latest) {
+          if (selectedTrip?.key === key) selectedTrip.missed = 0;
           newPos.set(key, {
             lat,
             lon
@@ -1754,14 +2281,6 @@
               lon
             });
             if (d >= 3) movedVehicles++;
-          }
-
-          if (FOLLOW_ENABLED && Number(v.vid) === Number(FOLLOW_VID)) {
-            followLatLon = [lat, lon];
-            if (prevFollowPos) followMeters = distApproxMeters(prevFollowPos, {
-              lat,
-              lon
-            });
           }
 
           vehicleLastData.set(key, v);
@@ -1784,17 +2303,12 @@
             });
 
             marker.on("click", () => selectTrip(key));
-            marker.bindPopup(() => {
-              const pos = marker.getLatLng();
-              return vehiclePopupHtml(vehicleLastData.get(key), pos.lat, pos.lng);
-            }, {
-              maxWidth: 460
-            });
             vehicleMarkers.set(key, marker);
 
             if (shouldShowVehicle(v) && map.hasLayer(vehiclesLayer)) marker.addTo(vehiclesLayer);
           } else {
-            marker.setLatLng([lat, lon]);
+            if (selectedTrip?.key !== key) marker.setLatLng([lat, lon]);
+            else if (!selectedTrip.predictingIcon) centerVehicle([lat, lon]);
 
             const newIcon = getVehicleIconFor(v);
             if (marker.options.icon !== newIcon) marker.setIcon(newIcon);
@@ -1805,11 +2319,10 @@
               if (tt.getContent() !== newText) marker.setTooltipContent(newText);
             }
 
-            if (marker.isPopupOpen()) updatePopupPreserveScroll(marker, vehiclePopupHtml(v, lat, lon));
-
             const show = shouldShowVehicle(v) && map.hasLayer(vehiclesLayer);
             const onMap = vehiclesLayer.hasLayer(marker);
             if (show && !onMap) marker.addTo(vehiclesLayer);
+            if (!show && selectedTrip?.key === key) closeTrip();
             if (!show && onMap) vehiclesLayer.removeLayer(marker);
           }
 
@@ -1817,7 +2330,11 @@
         }
 
         for (const [key, marker] of vehicleMarkers) {
-          if (!seen.has(key)) {
+          if (!latest.has(key)) {
+            if (selectedTrip?.key === key) {
+              selectedTrip.missed = (selectedTrip.missed ?? 0) + 1;
+              if (selectedTrip.missed <= 2) continue;
+            }
             if (vehiclesLayer.hasLayer(marker)) vehiclesLayer.removeLayer(marker);
             vehicleMarkers.delete(key);
             vehicleLastData.delete(key);
@@ -1827,22 +2344,9 @@
 
         updateModelCounts();
         prevVehiclePos = newPos;
-        if (followLatLon) prevFollowPos = {
-          lat: followLatLon[0],
-          lon: followLatLon[1]
-        };
-
-        if (FOLLOW_ENABLED && followLatLon) map.panTo(followLatLon, {
-          animate: true
-        });
-
         const ms = Math.round(performance.now() - t0);
         const stopsInfo = platformsLoaded ? ` | Platformy: ${platformsRendered}/${platformsCount}` : ` | Platformy: (zoom ≥ ${MIN_ZOOM_STOPS})`;
-        const followInfo = FOLLOW_ENABLED ?
-          (followLatLon ? ` | FOLLOW vid=${FOLLOW_VID} ${followMeters == null ? "" : `Δ${Math.round(followMeters)}m`}` : ` | FOLLOW vid=${FOLLOW_VID} (nenalezeno)`) :
-          "";
-
-        setStatus(`Vozidla: ${placed}/${vehicles.length} | moved>=3m: ${movedVehicles}${stopsInfo}${followInfo} | ${new Date().toLocaleTimeString("cs-CZ")} | ${ms} ms`);
+        setStatus(`Vozidla: ${placed}/${latest.size} | moved>=3m: ${movedVehicles}${stopsInfo} | ${new Date().toLocaleTimeString("cs-CZ")} | ${ms} ms`);
       } catch (e) {
         console.error("Fetch/render error:", e);
         setStatus("Nepodařilo se načíst vozidla.");
@@ -2033,7 +2537,7 @@
 
     // iredo refresh on map move (only if enabled)
     map.on("moveend", () => {
-      if (isIredoEnabled()) loadAndRenderIredo();
+      if (!predictionPan && isIredoEnabled()) loadAndRenderIredo();
     });
 
     // ====== Navbar: panel + fullscreen ======

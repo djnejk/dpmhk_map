@@ -117,7 +117,17 @@
     #predictionProgress b { margin-left: 6px; color: #bd111b; font-variant-numeric: tabular-nums; }
     body:not(.panel-hidden) #predictionProgress { display: none; }
     @media (max-width: 760px) {
-      #predictionProgress { top: calc(var(--nav-h) + 52px); right: 8px; }
+      #predictionProgress {
+        top: calc(var(--nav-h) + 52px);
+        right: 8px;
+        padding: 4px 6px;
+        font-size: 10px;
+        line-height: 1.25;
+        border-radius: 6px;
+      }
+      #predictionProgress strong { font-size: 11px; margin-bottom: 1px; }
+      #predictionProgress div { gap: 5px; }
+      #predictionProgress b { margin-left: 0; }
       #recenterVehicle:not([hidden]) + #predictionProgress { top: calc(var(--nav-h) + 100px); }
     }
 

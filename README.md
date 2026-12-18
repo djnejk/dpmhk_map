@@ -29,6 +29,8 @@ V detailu uvidíš evidenční číslo, model a linku. Pokud má vůz přiřazen
 
 V panelu MHD jsou obě volby ve výchozím stavu zapnuté. **Predikce pomocí linkové trasy** prodlužuje šedou část trasy. **Predikce posouváním samotné ikonky** navíc posouvá vybraný vůz podle stejného odhadu. Zapnutí pohybu ikonky zapne i predikci trasy. Vypnutím predikce trasy vypneš obě volby.
 
+U linky **Přejezd** se obě predikce vypínají automaticky. Šedá čára vede z poslední zastávky k vozidlu a červená od vozidla k další zastávce. Spojnice nezobrazuje skutečný průběh silnic.
+
 Odhad platí pouze pro otevřený detail. Po zavření se ikona vrátí na poslední hlášenou polohu. Souřadnice v datech vozu vždy pocházejí z GPS.
 
 ### Moje poloha

@@ -1906,8 +1906,8 @@
         state.paths = paths;
         const path = paths.flat();
         const stroke = { weight: 5, interactive: false, color: routeColor };
-        L.polyline(path, { ...stroke, color: "white", weight: 8 }).addTo(tripLayer);
-        L.polyline(path, { ...stroke, color: "#969da6" }).addTo(tripLayer);
+        state.outline = L.polyline(path, { ...stroke, color: "white", weight: 8 }).addTo(tripLayer);
+        state.muted = L.polyline(path, { ...stroke, color: "#969da6" }).addTo(tripLayer);
         state.upcoming = L.polyline([], stroke).addTo(tripLayer);
         state.active = L.polyline([], { ...stroke, noClip: true }).addTo(tripLayer);
         signal.addEventListener("abort", () => cancelAnimationFrame(state.predictionFrame), { once: true });
@@ -1921,6 +1921,13 @@
           label.textContent = name;
           row.append(label, document.createElement("time"), document.createElement("b"));
           tripStops.append(row);
+        }
+        if (isManipulationRide(v)) {
+          state.transferStops = stops.map(([, lat, lon]) => [normalizeCoord(lat), normalizeCoord(lon)]);
+          const marker = vehicleMarkers.get(key);
+          const redraw = () => drawTransfer(state, marker.getLatLng());
+          marker.on("move", redraw);
+          signal.addEventListener("abort", () => marker.off("move", redraw), { once: true });
         }
         state.segments = segments;
         updateTrip(vehicleLastData.get(key));
@@ -2021,7 +2028,19 @@
       }
     }
 
+    // Přejezd nemá uliční geometrii. Zlom sleduje značku i během posunu mapy.
+    function drawTransfer(state, position) {
+      const stops = state.transferStops;
+      const next = state.next > 0 ? state.next : 1;
+      const past = [...stops.slice(0, next), position];
+      const future = stops.slice(next);
+      state.outline.setLatLngs([...past, ...future]);
+      state.muted.setLatLngs(past);
+      state.upcoming.setLatLngs([position, ...future]);
+    }
+
     function updatePrediction(state, v) {
+      if (state.transferStops) return;
       // Novou předpověď zakládáme na GPS, ne na animovaném pohybu značky.
       const lat = normalizeCoord(v.la ?? v.lat ?? v.latitude);
       const lon = normalizeCoord(v.lo ?? v.lon ?? v.lng ?? v.longitude);
@@ -2107,8 +2126,9 @@
       const next = v.pdf > 0 ? 0 : current < 0 ? -1 : current + 1;
       if (state.next !== next) {
         // Zastávka s indexem N ukončuje úsek N − 1.
-        state.upcoming.setLatLngs(state.paths.slice(Math.max(0, next)).flat());
         state.next = next;
+        if (state.transferStops) drawTransfer(state, vehicleMarkers.get(state.key).getLatLng());
+        else state.upcoming.setLatLngs(state.paths.slice(Math.max(0, next)).flat());
         if (next >= 0) scrollToNextStop(next);
       }
       updatePrediction(state, v);

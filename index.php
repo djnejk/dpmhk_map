@@ -99,6 +99,28 @@
     #map .leaflet-control-zoom a:first-child { border-right: 1px solid #ccc; }
     #map .location-status { top: 40px; left: 0; transform: translateX(-70%); }
 
+    #predictionProgress {
+      position: fixed;
+      top: calc(var(--nav-h) + 10px);
+      right: 12px;
+      z-index: 2000;
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: rgba(255,255,255,.96);
+      color: #172539;
+      font: 600 12px/1.4 system-ui, sans-serif;
+      box-shadow: 0 2px 8px #0003;
+      pointer-events: none;
+    }
+    #predictionProgress strong { display: block; margin-bottom: 4px; font-size: 13px; }
+    #predictionProgress div { display: flex; justify-content: space-between; gap: 8px; font-weight: 400; }
+    #predictionProgress b { margin-left: 6px; color: #bd111b; font-variant-numeric: tabular-nums; }
+    body:not(.panel-hidden) #predictionProgress { display: none; }
+    @media (max-width: 760px) {
+      #predictionProgress { top: calc(var(--nav-h) + 52px); right: 8px; }
+      #recenterVehicle:not([hidden]) + #predictionProgress { top: calc(var(--nav-h) + 100px); }
+    }
+
     #recenterVehicle {
       position: fixed;
       top: calc(var(--nav-h) + 52px);
@@ -545,6 +567,11 @@
     Vycentrovat
     <svg aria-hidden="true"><rect x="1.5" y="1.5" pathLength="100"/></svg>
   </button>
+  <div id="predictionProgress" hidden>
+    <strong>Predikce polohy vozů</strong>
+    <div>Načteno tras <b id="routeCount"></b></div>
+    <div>Predikujících vozů <b id="vehiclePredictionCount">0/0</b></div>
+  </div>
 
   <aside id="trip" inert aria-label="Detail spoje">
     <header>
@@ -701,6 +728,17 @@
         <div>
           <div class="t-title">Zapnout ikonky podle konkrétního vozu</div>
           <div class="t-sub">Ikonky jednotlivých vozů vygenerovala AI. Po vypnutí se zobrazí univerzální ikonky podle typu vozidla.</div>
+        </div>
+      </label>
+    </div>
+
+    <div class="section">
+      <h3>Predikce polohy vozidel MHD</h3>
+      <label class="toggle">
+        <input id="predictAll" type="checkbox" checked />
+        <div>
+          <div class="t-title">Predikce polohy všech vozidel MHD</div>
+          <div class="t-sub" id="routeProgress">Čekám na seznam linek…</div>
         </div>
       </label>
     </div>
@@ -1173,6 +1211,7 @@
     }
 
     function updateModelCounts() {
+      refreshPredictionCount();
       const counts = new Map();
       let total = 0;
       for (const [key, marker] of vehicleMarkers) {
@@ -1454,6 +1493,7 @@
         if (show && !onMap) marker.addTo(vehiclesLayer);
         if (!show && selectedTrip?.key === key) closeTrip();
         if (!show && onMap) vehiclesLayer.removeLayer(marker);
+        syncFleetVehicle(key);
       }
       updateModelCounts();
     }
@@ -1829,8 +1869,11 @@
         clearFollowPause();
         followTxt.textContent = "vypnuto";
       }
+      const closedKey = selectedTrip?.key;
       selectedTrip?.controller.abort();
       selectedTrip = null;
+      refreshPredictionCount();
+      if (closedKey) queueMicrotask(() => syncFleetVehicle(closedKey));
       tripLayer.clearLayers();
       if (drag) finishDrag({ type: "pointercancel" });
       trip.classList.remove("open");
@@ -1852,6 +1895,166 @@
       return response.json();
     }
 
+    const predictAll = document.getElementById("predictAll");
+    const routeProgress = document.getElementById("routeProgress");
+    const predictionProgress = document.getElementById("predictionProgress");
+    const routeCount = document.getElementById("routeCount");
+    const vehiclePredictionCount = document.getElementById("vehiclePredictionCount");
+    let countFrame = null;
+
+    function refreshPredictionCount() {
+      if (countFrame !== null) return;
+      countFrame = requestAnimationFrame(() => {
+        countFrame = null;
+        let visible = 0;
+        let predicting = 0;
+        for (const [key, marker] of vehicleMarkers) {
+          if (!map.hasLayer(marker)) continue;
+          visible++;
+          const state = selectedTrip?.key === key ? selectedTrip : fleet.get(key);
+          if (state?.predictingIcon && state.predictionFrame != null) predicting++;
+        }
+        vehiclePredictionCount.textContent = `${predicting}/${visible}`;
+      });
+    }
+
+    const routeCache = new Map();
+    const pendingRoutes = new Map();
+    const retryAfter = new Map();
+    const fleet = new Map();
+    let loadingFleet = false;
+
+    function routeKey(route) {
+      return route.lineId + "/" + route.routeId;
+    }
+
+    // Ukládají se pouze data tras, nikoli vozidla nebo jejich polohy.
+    const geometryStore = window.caches?.open("dpmhk-routes-v1").catch(() => null);
+    const geometryLifetime = 6 * 60 * 60 * 1000;
+
+    async function readGeometry(route, background) {
+      const store = await geometryStore;
+      const url = new URL("/_routes/" + routeKey(route), location.origin);
+      if (store) {
+        try {
+          const saved = await store.match(url);
+          if (saved && Date.now() - Number(saved.headers.get("X-Saved-At")) < geometryLifetime) {
+            return await saved.json();
+          }
+        } catch { /* Bez úložiště pokračujeme přes proxy. */ }
+      }
+      if (background) {
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+      const data = await tripRequest("getRoute", route);
+      if (store && data.lines?.[0]?.routes?.[0]?.segments?.length) {
+        const response = new Response(JSON.stringify(data), { headers: { "X-Saved-At": Date.now() } });
+        store.put(url, response).catch(() => {});
+      }
+      return data;
+    }
+
+    async function loadGeometry(route, background = false) {
+      const key = routeKey(route);
+      if (routeCache.has(key)) return routeCache.get(key);
+      if (pendingRoutes.has(key)) return pendingRoutes.get(key);
+      const request = readGeometry(route, background).then(data => {
+        const segments = data.lines?.[0]?.routes?.[0]?.segments;
+        if (!segments?.length) throw new Error("Chybí úseky trasy");
+        segments.sort((a, b) => a.segmentOrder - b.segmentOrder);
+        const paths = segments.map(s => s.points.sort((a, b) => a.order - b.order)
+          .map(p => [normalizeCoord(p.latitude), normalizeCoord(p.longitude)]));
+        const geometry = { segments, paths };
+        routeCache.set(key, geometry);
+        retryAfter.delete(key);
+        return geometry;
+      }).catch(error => {
+        retryAfter.set(key, Date.now() + 120000);
+        throw error;
+      }).finally(() => pendingRoutes.delete(key));
+      pendingRoutes.set(key, request);
+      return request;
+    }
+
+    function stopFleetPrediction(key, reset = true) {
+      const state = fleet.get(key);
+      if (!state) return;
+      cancelAnimationFrame(state.predictionFrame);
+      if (reset) restoreGps(state);
+      fleet.delete(key);
+      refreshPredictionCount();
+    }
+
+    function syncFleetVehicle(key) {
+      const v = vehicleLastData.get(key);
+      const marker = vehicleMarkers.get(key);
+      if (!predictAll.checked || !v || key === selectedTrip?.key || !map.hasLayer(marker)
+          || isManipulationRide(v) || v.pdf > 0 || !Number(v.com) || !(v.s > 0)) {
+        stopFleetPrediction(key);
+        return;
+      }
+      const route = routesByLine.get(`${v.ln}/${v.rn}`);
+      const geometry = route && routeCache.get(routeKey(route));
+      if (!geometry) return stopFleetPrediction(key);
+      let state = fleet.get(key);
+      if (state?.paths !== geometry.paths) {
+        stopFleetPrediction(key);
+        state = { key, paths: geometry.paths, background: true };
+        fleet.set(key, state);
+      }
+      state.next = geometry.segments.findIndex(s => s.points.some(p => p.segmentPointId === v.spi)) + 1;
+      updatePrediction(state, v);
+    }
+
+    async function preloadRoutes() {
+      if (loadingFleet || !predictAll.checked || !routesByLine.size || !vehicleLastData.size) return;
+      loadingFleet = true;
+      try {
+        const routes = new Map();
+        for (const [label, route] of routesByLine) {
+          if (!/^p[řr]ejezd\//i.test(label)) routes.set(routeKey(route), route);
+        }
+        while (predictAll.checked && !document.hidden) {
+          const remaining = [...routes.keys()].filter(k => !routeCache.has(k));
+          const count = `${routes.size - remaining.length}/${routes.size}`;
+          routeProgress.textContent = `Načtené trasy: ${count}`;
+          routeCount.textContent = count;
+          predictionProgress.hidden = false;
+          const queue = new Set(remaining.filter(k => !(retryAfter.get(k) > Date.now())));
+          if (!queue.size) break;
+          let key = queue.values().next().value;
+          for (const v of vehicleLastData.values()) {
+            const route = routesByLine.get(`${v.ln}/${v.rn}`);
+            if (v.com && route && queue.has(routeKey(route))) {
+              key = routeKey(route);
+              break;
+            }
+          }
+          try {
+            await loadGeometry(routes.get(key), true);
+            for (const [id, v] of vehicleLastData) {
+              const route = routesByLine.get(`${v.ln}/${v.rn}`);
+              if (route && routeKey(route) === key) syncFleetVehicle(id);
+            }
+          } catch {
+            // Nedostupnou variantu přeskočíme a později zkusíme znovu.
+          }
+        }
+      } finally {
+        loadingFleet = false;
+      }
+    }
+
+    predictAll.addEventListener("change", () => {
+      for (const key of vehicleMarkers.keys()) syncFleetVehicle(key);
+      if (predictAll.checked) preloadRoutes();
+      else {
+        predictionProgress.hidden = true;
+        routeProgress.textContent = "Ostatní vozy zobrazují poslední GPS polohu.";
+      }
+    });
+    document.addEventListener("visibilitychange", preloadRoutes);
+
     function tripId(v) {
       return [v.ln, v.rn, v.tn, v.o].join("/");
     }
@@ -1859,6 +2062,7 @@
     async function selectTrip(key) {
       const v = vehicleLastData.get(key);
       if (!v) return;
+      stopFleetPrediction(key);
       const previous = selectedTrip?.key === key ? selectedTrip : null;
       if (previous) {
         restoreGps(previous);
@@ -1891,13 +2095,8 @@
         return;
       }
       try {
-        const data = await tripRequest("getRoute", route, signal);
+        const { segments, paths } = await loadGeometry(route);
         if (state !== selectedTrip) return;
-        const segments = data.lines?.[0]?.routes?.[0]?.segments;
-        if (!segments?.length) throw new Error("Chybí úseky trasy");
-        segments.sort((a, b) => a.segmentOrder - b.segmentOrder);
-        const paths = segments.map(s => s.points.sort((a, b) => a.order - b.order)
-          .map(p => [normalizeCoord(p.latitude), normalizeCoord(p.longitude)]));
         const first = segments[0];
         const stops = [
           [first.startPlatformName, first.startLatitude, first.startLongitude],
@@ -2016,7 +2215,7 @@
       const marker = vehicleMarkers.get(state.key);
       if (!marker) return;
       marker.setLatLng(position);
-      if (!recenterButton.hidden || state.centering) return;
+      if (state.background || !recenterButton.hidden || state.centering) return;
       const offset = map.latLngToContainerPoint(position).subtract(followAnchor()).round();
       if (!offset.x && !offset.y) return;
       // Posun při predikci nemá vyvolávat další dotazy na IREDO.
@@ -2044,9 +2243,12 @@
       // Novou předpověď zakládáme na GPS, ne na animovaném pohybu značky.
       const lat = normalizeCoord(v.la ?? v.lat ?? v.latitude);
       const lon = normalizeCoord(v.lo ?? v.lon ?? v.lng ?? v.longitude);
-      const sample = [state.next, lat, lon, v.l, v.s, v.com, v.gpsi, predictRoute.checked, predictIcon.checked].join("/");
+      const useRoute = state.background || predictRoute.checked;
+      const useIcon = state.background || predictIcon.checked;
+      const sample = [state.next, lat, lon, v.l, v.s, v.com, v.gpsi, useRoute, useIcon].join("/");
       if (state.predictionSample === sample) return;
       state.predictionSample = sample;
+      refreshPredictionCount();
       cancelAnimationFrame(state.predictionFrame);
 
       const wasPredicting = state.predictingIcon;
@@ -2054,21 +2256,21 @@
       const path = state.paths[state.next - 1];
       if (!path?.length) {
         restoreGps(state);
-        state.active.setLatLngs([]);
+        state.active?.setLatLngs([]);
         return;
       }
-      const points = !predictRoute.checked || Number(v.gpsi) === 1 ? null : remainingSegment(path, state.gps);
+      const points = !useRoute || Number(v.gpsi) === 1 ? null : remainingSegment(path, state.gps);
       // Červená překrývá šedý podklad. Mimo toleranci zůstane celý úsek červený.
-      state.active.setLatLngs(points ?? path);
+      state.active?.setLatLngs(points ?? path);
       const speed = Number(v.s) / 3.6;
       if (!points || !Number.isFinite(speed) || speed <= 0 || Number(v.com) === 0) {
         restoreGps(state);
         return;
       }
 
-      if (!predictIcon.checked) restoreGps(state);
+      if (!useIcon) restoreGps(state);
       else {
-        finishVehicleMove();
+        if (!state.background) finishVehicleMove();
         state.predictingIcon = true;
       }
       const from = wasPredicting ? vehicleMarkers.get(state.key)?.getLatLng() : null;
@@ -2076,7 +2278,13 @@
       const start = performance.now();
       let index = 0;
       let passed = 0;
+      let lastFrame = 0;
       function advance(now) {
+        if (state.background && now - lastFrame < 65) {
+          state.predictionFrame = requestAnimationFrame(advance);
+          return;
+        }
+        lastFrame = now;
         const meters = speed * (now - start) / 1000;
         while (index + 1 < points.length) {
           const a = points[index], b = points[index + 1];
@@ -2084,7 +2292,7 @@
           if (passed + length > meters) {
             const fraction = (meters - passed) / length;
             const head = L.latLng(a.lat + (b.lat - a.lat) * fraction, a.lng + (b.lng - a.lng) * fraction);
-            state.active.setLatLngs([head, ...points.slice(index + 1)]);
+            state.active?.setLatLngs([head, ...points.slice(index + 1)]);
             if (state.predictingIcon) {
               const t = Math.min(1, (now - start) / 700);
               const corrected = from && t < 1 ? L.latLng(
@@ -2099,8 +2307,10 @@
           passed += length;
           index++;
         }
-        state.active.setLatLngs([]);
+        state.active?.setLatLngs([]);
         if (state.predictingIcon) movePredictedIcon(state, points.at(-1));
+        state.predictionFrame = null;
+        refreshPredictionCount();
       }
       state.predictionFrame = requestAnimationFrame(advance);
     }
@@ -2327,8 +2537,7 @@
 
             if (shouldShowVehicle(v) && map.hasLayer(vehiclesLayer)) marker.addTo(vehiclesLayer);
           } else {
-            if (selectedTrip?.key !== key) marker.setLatLng([lat, lon]);
-            else if (!selectedTrip.predictingIcon) centerVehicle([lat, lon]);
+            if (selectedTrip?.key === key && !selectedTrip.predictingIcon) centerVehicle([lat, lon]);
 
             const newIcon = getVehicleIconFor(v);
             if (marker.options.icon !== newIcon) marker.setIcon(newIcon);
@@ -2346,6 +2555,10 @@
             if (!show && onMap) vehiclesLayer.removeLayer(marker);
           }
 
+          if (selectedTrip?.key !== key) {
+            syncFleetVehicle(key);
+            if (!fleet.get(key)?.predictingIcon) marker.setLatLng([lat, lon]);
+          }
           placed++;
         }
 
@@ -2356,6 +2569,7 @@
               if (selectedTrip.missed <= 2) continue;
             }
             if (vehiclesLayer.hasLayer(marker)) vehiclesLayer.removeLayer(marker);
+            stopFleetPrediction(key, false);
             vehicleMarkers.delete(key);
             vehicleLastData.delete(key);
             if (selectedTrip?.key === key) closeTrip();
@@ -2364,6 +2578,7 @@
 
         updateModelCounts();
         prevVehiclePos = newPos;
+        preloadRoutes();
         const ms = Math.round(performance.now() - t0);
         const stopsInfo = platformsLoaded ? ` | Platformy: ${platformsRendered}/${platformsCount}` : ` | Platformy: (zoom ≥ ${MIN_ZOOM_STOPS})`;
         setStatus(`Vozidla: ${placed}/${latest.size} | moved>=3m: ${movedVehicles}${stopsInfo} | ${new Date().toLocaleTimeString("cs-CZ")} | ${ms} ms`);

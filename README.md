@@ -25,13 +25,19 @@ V detailu uvidíš evidenční číslo, model a linku. Pokud má vůz přiřazen
 - Stejný údaj se opakuje u všech časů včetně projetých zastávek. Historické zpoždění jednotlivých odjezdů mapa nesleduje.
 - Pokud nelze přiřadit úplný jízdní řád ke všem zastávkám spoje, místo časů se zobrazí pomlčky.
 
+### Predikce polohy všech vozidel MHD
+
+Ve výchozím stavu mapa postupně načítá trasy všech linek kromě přejezdů. Přednost mají varianty s komunikujícími vozy. Počet načtených tras najdeš v panelu. Prohlížeč může data tras uchovat až šest hodin pro další návštěvy.
+
+Jakmile je trasa dostupná, ikony jedoucích vozů se mezi aktualizacemi GPS pohybují podle poslední známé rychlosti nejvýše k další zastávce. Pokud chybí trasa nebo vůz není do 40 metrů od aktuálního úseku, zůstane na hlášené poloze. Vypnutím volby **Predikce polohy všech vozidel MHD** zastavíš načítání na pozadí a vrátíš ostatní vozy na polohy GPS.
+
 ### Predikce polohy sledovaného vozu
 
 V panelu MHD jsou obě volby ve výchozím stavu zapnuté. **Predikce pomocí linkové trasy** prodlužuje šedou část trasy. **Predikce posouváním samotné ikonky** navíc posouvá vybraný vůz podle stejného odhadu. Zapnutí pohybu ikonky zapne i predikci trasy. Vypnutím predikce trasy vypneš obě volby.
 
 U linky **Přejezd** se obě predikce vypínají automaticky. Šedá čára vede z poslední zastávky k vozidlu a červená od vozidla k další zastávce. Spojnice nezobrazuje skutečný průběh silnic.
 
-Odhad platí pouze pro otevřený detail. Po zavření se ikona vrátí na poslední hlášenou polohu. Souřadnice v datech vozu vždy pocházejí z GPS.
+U vybraného vozu mají tyto dvě volby přednost. Po zavření detailu se vůz opět řídí nastavením pro všechna vozidla. Souřadnice v datech vozu vždy pocházejí z GPS.
 
 ### Moje poloha
 
